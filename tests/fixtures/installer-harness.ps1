@@ -1,6 +1,8 @@
 param([string]$Installer, [string]$InstallDirectory, [string]$ArchivePath, [string]$Scenario)
 $ErrorActionPreference = 'Stop'
-Import-Module Microsoft.PowerShell.Utility
+# CI can inherit PowerShell 7's module search path while this harness runs in
+# Windows PowerShell 5.1. Load the matching module, including Get-FileHash.
+Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1')
 $global:installerTestScenario = $Scenario
 $heldLock = $null
 
