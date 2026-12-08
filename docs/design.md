@@ -4,7 +4,12 @@ Built by Olivia — https://discord.gg/ojailbreaks
 
 This server reads public Stack Overflow HTML. It never votes, posts, edits,
 logs into an account, executes snippets, fetches linked external sites, or
-silently replaces HTML with the limited Stack Exchange API.
+silently replaces original-content HTML with Stack Exchange API data. Native
+search CAPTCHA was observed even in a warmed browser session. An explicit,
+question-only official API discovery tool supplements native search. Automatic
+fallback is limited to supported text/tag queries and labels its different
+semantics, source, quotas and backoff. Other native operators remain explicit
+upstream-access failures. Native tag/user browsing remains an HTML alternative.
 
 ## Agent workflow and useful surfaces
 

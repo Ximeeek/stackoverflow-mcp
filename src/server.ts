@@ -42,13 +42,18 @@ export function createServer(client = new StackOverflowClient()) {
   }
 
   tool('source_status', 'Inspect local configuration and transport counters. Offline: does not test Stack Overflow, download anything or start a browser.', {}, {local:true});
-  tool('stackoverflow_status', 'Verify real native search HTML now; return one attributed sample and transport provenance. Other routes can have independent access challenges.', {fresh});
+  tool('stackoverflow_status', 'Verify the real native tag directory now; return one source sample and transport provenance. Question and search routes have independent access controls.', {fresh});
   tool('prepare_access', 'Prepare the unattended local HTML helper. On Windows, lazily download a pinned SHA-256-verified FlareSolverr release and start it hidden if needed. No manual browser verification. Other systems use an existing local helper. May take several minutes on first installation.', {}, {mutates:true});
-  tool('search', 'Search live Stack Overflow HTML using native query syntax, including [tags], quoted phrases, is:question, is:answer, user:, score: and date operators. Results can include questions AND answers; preserve their IDs/kinds. Native page and local itemOffset are separate. Follow returned continuation; a parse failure is not an empty result.', {
+  tool('search', 'Try native Stack Overflow HTML search with [tags], phrases and native operators. Native results can include questions AND answers. If site verification blocks search, simple text/tag queries fall back to explicitly labeled official API QUESTION discovery with different full-text semantics; unsupported operators return NATIVE_SEARCH_RESTRICTED. Native retries pause five minutes. Follow native page and local itemOffset separately.', {
     query: z.string().trim().min(1).max(1000), sort:searchSort, ...list, maxContentChars,
   });
-  tool('list_questions', 'Browse public questions through native is:question search, optionally one tag and answers:0. Returns attributed summaries with native page continuation. Requested filters are sent upstream; not an exhaustive corpus scan.', {
-    tag:tag.optional(), unanswered:z.boolean().default(false), sort:z.enum(['Newest','Active','Votes','Relevance']).default('Newest'), ...list,
+  tool('api_search', 'Explicit official Stack Exchange API question discovery. Useful when native HTML search requires the site CAPTCHA. Returns question summaries, exact IDs/attribution, API quota/backoff and method; never claims native full-text equivalence or answer-search coverage. Original-content read tools continue using HTML.', {
+    query:z.string().trim().max(1000).optional(),tagged:z.array(tag).max(5).optional(),title:z.string().trim().max(200).optional(),
+    sort:z.enum(['relevance','activity','votes','creation']).default('relevance'),accepted:z.boolean().optional(),
+    minimumAnswers:z.number().int().min(0).max(10000).optional(),fromDate:z.string().date().optional(),toDate:z.string().date().optional(),...list,
+  });
+  tool('list_questions', 'Browse native question listings, optionally one tag or the native Unanswered tab. Unanswered means no accepted or positively scored answer and can include questions with answers. Preserves native pagination; not an exhaustive corpus scan.', {
+    tag:tag.optional(), unanswered:z.boolean().default(false), sort:z.enum(['Newest','Active','Votes']).default('Newest'), ...list,
   });
   tool('get_question', 'Read one original question and a bounded number of answers from a native HTML answer page. Preserve accepted status, score, authors, dates and licensing. Inline comments may be incomplete; use get_comments. Follow contentCoverage.nextOffset to recover text, and get_answers for omitted answers.', {
     questionId:id, page, sort:answerSort, answerLimit:z.number().int().min(0).max(10).default(3), ...body,

@@ -4,6 +4,8 @@ import { AppError, errorPayload } from './errors.js';
 import * as parser from './parser.js';
 import { boundedEvidence, contentWindow, itemWindow } from './bounds.js';
 import { RESEARCH_GUIDE } from './research.js';
+import { DiscoveryClient } from './discovery.js';
+import { translateDiscoveryQuery } from './query.js';
 
 type Input = Record<string, unknown>;
 type Data = Record<string, unknown>;
@@ -31,12 +33,23 @@ function listResult(parsed: unknown, input: Input, preferredKey = 'items') {
 }
 
 export class StackOverflowClient {
-  constructor(readonly config: Config = createConfig(), readonly transport: HtmlTransport = new HtmlTransport(config)) {}
+  private nativeSearchRestrictedUntil = 0;
+  constructor(readonly config: Config = createConfig(), readonly transport: HtmlTransport = new HtmlTransport(config),
+    readonly discovery: DiscoveryClient = new DiscoveryClient(config)) {}
 
   async execute(name: string, input: Input = {}, signal?: AbortSignal): Promise<unknown> {
+    try { return await this.dispatch(name,input,signal); }
+    catch(error) {
+      if (error instanceof parser.SourceParseError || error instanceof AppError && error.code === 'SOURCE_MISMATCH') this.transport.clearCache();
+      throw error;
+    }
+  }
+
+  private async dispatch(name: string, input: Input, signal?: AbortSignal): Promise<unknown> {
     if (name === 'source_status') return {
-      name: 'stackoverflow-mcp', version: '1.0.0', networkTested: false, transport: this.transport.status(),
-      access: 'Public HTML; direct HTTP with unattended local-helper challenge recovery.',
+      name: 'stackoverflow-mcp', version: '1.0.0', networkTested: false, transport: this.transport.status(), discovery: this.discovery.status(),
+      access: 'Public HTML with unattended helper recovery; explicitly labeled official API question-discovery fallback.',
+      nativeSearchRetryAfterMs: Math.max(0,this.nativeSearchRestrictedUntil-Date.now()),
       hub: { id: 'stackoverflow', manifestSchema: 1, catalogAdmissionRequired: true },
     };
     if (name === 'research_guide') return { guide: RESEARCH_GUIDE, networkTested: false };
@@ -60,23 +73,49 @@ export class StackOverflowClient {
 
     switch (name) {
       case 'stackoverflow_status': {
-        const doc = await get(url('/search', { q: 'is:question [javascript]', tab: 'Relevance' }));
-        const data = parser.parseSearch(doc.html, doc.sourceUrl);
-        return { ready: true, checkedSurface: 'native_search', sample: array(data.items).slice(0, 1),
-          note: 'Search access is verified. Other routes may independently need challenge recovery.', source: provenance(doc) };
+        const doc = await get(url('/tags'));
+        const data = parser.parseTags(doc.html, doc.sourceUrl);
+        return { ready: true, checkedSurface: 'native_tags', sample: array(data.items).slice(0, 1),
+          note: 'Tag directory access is verified. Question and search routes have independent access controls.', source: provenance(doc) };
       }
       case 'search': {
-        const doc = await get(url('/search', { q: text(input, 'query'), tab: text(input, 'sort', 'Relevance'),
-          page: number(input, 'page', 1), pagesize: 50 }));
-        return finish(listResult(parser.parseSearch(doc.html, doc.sourceUrl), input), doc);
+        try {
+          if (this.nativeSearchRestrictedUntil > Date.now()) throw new AppError('NATIVE_SEARCH_COOLDOWN', 'Native search recently required upstream verification.');
+          const doc = await get(url('/search', { q: text(input, 'query'),
+            tab: text(input, 'sort', 'Relevance') === 'Relevance' ? undefined : text(input, 'sort'),
+            page: number(input, 'page', 1) === 1 ? undefined : number(input, 'page', 1) }));
+          return finish({ ...listResult(parser.parseSearch(doc.html, doc.sourceUrl), input), method: 'native_html_search' }, doc);
+        } catch (error) {
+          if (!(error instanceof AppError) || !['CHALLENGE_REQUIRED', 'CHALLENGE_UNRESOLVED', 'RATE_LIMITED','NATIVE_SEARCH_COOLDOWN','SOLVER_UNAVAILABLE','SOLVER_FAILED','SOLVER_INSTALL_FAILED','SOLVER_START_FAILED','ACCESS_DENIED'].includes(error.code)) throw error;
+          if (error.code !== 'NATIVE_SEARCH_COOLDOWN') this.nativeSearchRestrictedUntil = Date.now()+300_000;
+          const query = text(input, 'query');
+          const translated = translateDiscoveryQuery(query);
+          if (!translated) throw new AppError('NATIVE_SEARCH_RESTRICTED',
+            'Native search requires upstream verification and this query has operators that cannot be translated faithfully. Use api_search with its explicit supported filters, or native tag/user listings.', { nativeErrorCode: error.code });
+          const sorts = { Relevance:'relevance', Newest:'creation', Active:'activity', Votes:'votes' } as const;
+          const data = await this.discovery.search({ ...translated, tagged:translated.tagged.length ? translated.tagged : undefined, sort: sorts[text(input, 'sort', 'Relevance') as keyof typeof sorts],
+            page: number(input, 'page', 1), pageSize: 50 }, operationSignal);
+          return { ...record(boundedEvidence(listResult(data, input), maximum)), method:'official_api_discovery_fallback',
+            requestedNativeQuery:query, nativeSearchFailure:{code:error.code}, queryTranslation:{...translated,nativeSearchSemanticsEquivalent:false},
+            note:'These are official API question-discovery results. Native search may also return answers and use different full-text matching. Original-content reads remain HTML.' };
+        }
+      }
+      case 'api_search': {
+        const data = await this.discovery.search({ query:text(input, 'query') || undefined, tagged:input.tagged as string[] | undefined,
+          title:text(input, 'title') || undefined, sort:text(input, 'sort', 'relevance') as 'relevance'|'activity'|'votes'|'creation',
+          page:number(input, 'page', 1),pageSize:50,accepted:typeof input.accepted === 'boolean' ? input.accepted : undefined,
+          answers:typeof input.minimumAnswers === 'number' ? input.minimumAnswers : undefined,
+          fromDate:text(input,'fromDate') || undefined,toDate:text(input,'toDate') || undefined }, operationSignal);
+        return { ...record(boundedEvidence(listResult(data,input), maximum)), method:'official_api_discovery' };
       }
       case 'list_questions': {
         const tag = text(input, 'tag');
-        const tab = text(input, 'sort', 'Newest');
-        // Native search supplies consistent pagination and explicit is:question semantics.
-        const query = `${tag ? `[${tag}] ` : ''}is:question${input.unanswered === true ? ' answers:0' : ''}`;
-        const doc = await get(url('/search', { q: query, tab, page: number(input, 'page', 1), pagesize: 50 }));
-        return finish({ ...listResult(parser.parseSearch(doc.html, doc.sourceUrl), input), query }, doc);
+        const tab = input.unanswered === true ? 'Unanswered' : text(input, 'sort', 'Newest');
+        const doc = await get(url(tag ? `/questions/tagged/${encodeURIComponent(tag)}` : '/questions', {
+          tab, page: number(input, 'page', 1) === 1 ? undefined : number(input, 'page', 1) }));
+        return finish({ ...listResult(parser.parseSearch(doc.html, doc.sourceUrl), input),
+          filters: { tag: tag || null, tab },
+          unansweredMeaning: input.unanswered === true ? 'Native unanswered tab: no accepted or positively scored answer; some questions can have answers.' : null }, doc);
       }
       case 'get_question': {
         const { doc, data } = await question(number(input, 'questionId', 0), number(input, 'page', 1));
@@ -110,7 +149,10 @@ export class StackOverflowClient {
             const { doc, data } = await question(id);
             results.push({ questionId: id, ...finish({ question: data.question, answers: data.answers.slice(0, 2),
               coverage: { returnedAnswers: Math.min(2, data.answers.length), reportedAnswerCount: data.reportedAnswerCount, completeDiscussion: false } }, doc) });
-          } catch (error) { results.push({ questionId: id, ...errorPayload(error) }); }
+          } catch (error) {
+            if (error instanceof parser.SourceParseError || error instanceof AppError && error.code === 'SOURCE_MISMATCH') this.transport.clearCache();
+            results.push({ questionId: id, ...errorPayload(error) });
+          }
           if (operationSignal.aborted) break;
         }
         return { results, coverage: { requested: ids.length, attempted: results.length, unvisitedQuestionIds: ids.slice(results.length), atomicSnapshot: false } };
@@ -203,5 +245,5 @@ export class StackOverflowClient {
     }
   }
 
-  close() { return this.transport.close(); }
+  async close() { await Promise.all([this.transport.close(),this.discovery.close()]); }
 }
