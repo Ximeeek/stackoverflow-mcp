@@ -37,7 +37,8 @@ versions. Preserve disagreement, code whitespace, source dates and omitted pages
 ## Access
 
 Direct bounded HTTP first, then an unattended local FlareSolverr-compatible
-helper for challenged public HTML. Verify actual page structure after transport;
+helper for challenged public HTML. After a successful recovery, automatic mode
+retains the helper transport for subsequent reads in that process. Verify actual page structure after transport;
 a 200 challenge is never success. Windows may provision a pinned, hash-verified
 helper lazily during a research/setup call. Installation and MCP discovery do
 not access the network or launch a browser. Other operating systems can supply

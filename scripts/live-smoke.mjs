@@ -26,7 +26,7 @@ async function call(tool,args={},verify=()=>{}) {
     if(result.isError) throw Object.assign(new Error(data.message ?? data.error?.message ?? 'Tool returned error.'),{code:data.code ?? data.error?.code,details:data.details ?? data.error?.details});
     verify(data);
     const entry={tool,args,ok:true,durationMs:Date.now()-started,source:data.source ?? null,
-      observed:{method:data.method,questionId:data.question?.id ?? data.questionId,answerId:data.answer?.id,
+      observed:{method:data.method,autoUsingSolver:data.transport?.autoUsingSolver,questionId:data.question?.id ?? data.questionId,answerId:data.answer?.id,
         userId:data.id ?? data.userId,returnedItems:(data.items ?? data.comments ?? data.tags ?? data.revisions ?? data.entries ?? data.events)?.length,
         title:data.question?.title ?? data.title, pagination:data.pagination,coverage:data.coverage}};
     report.results.push(entry);await writeFile(output,JSON.stringify(report,null,2)+'\n');console.log(`PASS ${tool} ${entry.durationMs}ms`);

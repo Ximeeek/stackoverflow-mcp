@@ -78,6 +78,22 @@ test('explicit HTTP mode reports challenges without invoking the helper', async 
   await transport.close();
 });
 
+test('automatic mode retains a recovered browser transport without fresh anonymous probes', async t => {
+  let native = 0, rendered = 0;
+  const transport = new HtmlTransport(config(), { manager: manager(), fetch: fakeFetch((url, init) => {
+    if (!url.includes('127.0.0.1')) { native++; return doc(challenge, 403); }
+    rendered++;
+    const request = JSON.parse(init!.body as string);
+    return Response.json({ status: 'ok', solution: { response: '<html><div id="question">original</div></html>', url: request.url, status: 200 } });
+  }) });
+  t.after(() => transport.close());
+  await transport.get('https://stackoverflow.com/questions/42');
+  transport.clearCache();
+  await transport.get('https://stackoverflow.com/posts/42/comments', { fresh: true });
+  assert.equal(native, 1); assert.equal(rendered, 2);
+  assert.equal(transport.status().autoUsingSolver, true);
+});
+
 test('an unresolved solver challenge is not cached as source data', async () => {
   let calls = 0;
   const transport = new HtmlTransport({ ...config(), transport: 'solver' }, { manager: manager(), fetch: fakeFetch(() => { calls++; return Response.json({ status: 'ok', solution: { response: challenge, url: 'https://stackoverflow.com/questions/42', status: 200 } }); }) });

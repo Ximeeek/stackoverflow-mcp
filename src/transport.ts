@@ -37,6 +37,7 @@ export class HtmlTransport {
   private cooldownUntil = 0;
   private httpRequests = 0;
   private solverRequests = 0;
+  private autoUsingSolver = false;
   private cacheHits = 0;
 
   constructor(readonly config: Config = createConfig(), dependencies: { fetch?: typeof fetch; manager?: Manager } = {}) {
@@ -46,7 +47,7 @@ export class HtmlTransport {
 
   status() {
     return {
-      configuredTransport: this.config.transport, pendingReads: this.waiting.length + Number(!!this.active), queuedReads: this.waiting.length,
+      configuredTransport: this.config.transport, autoUsingSolver: this.autoUsingSolver, pendingReads: this.waiting.length + Number(!!this.active), queuedReads: this.waiting.length,
       maxPendingReads: 32, httpRequests: this.httpRequests, solverRequests: this.solverRequests, cacheHits: this.cacheHits,
       cacheEntries: this.cache.size, cacheBytes: this.cacheBytes, cacheTtlMs: this.config.cacheTtlMs,
       operationTimeoutMs: this.config.operationTimeoutMs, requestIntervalMs: this.config.requestIntervalMs,
@@ -109,12 +110,16 @@ export class HtmlTransport {
     if (Date.now() >= entry.deadline) throw new AppError('OPERATION_TIMEOUT', 'The complete HTML read exceeded its deadline, including queue wait.');
     this.lastStarted = Date.now();
     let result: HtmlDocument;
-    if (this.config.transport === 'solver') result = await this.solver(entry);
+    if (this.config.transport === 'solver' || this.autoUsingSolver) result = await this.solver(entry);
     else {
       try { result = await this.http(entry); }
       catch (error) {
         if (this.config.transport !== 'auto' || !(error instanceof AppError) || error.code !== 'CHALLENGE_REQUIRED') throw error;
         result = await this.solver(entry);
+        // A successful browser recovery establishes the usable transport for
+        // this process. Mixing it with fresh anonymous HTTP probes can trigger
+        // source throttling even while browser reads remain available.
+        this.autoUsingSolver = true;
       }
     }
     if (signal.aborted) throw abortError(signal);

@@ -111,6 +111,9 @@ general text search or claim equivalent native listing coverage.
 
 `auto` tries bounded HTTP first. A detected public-page challenge uses a local
 [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) **3.5.2** helper.
+After successful challenge recovery, automatic mode keeps using the helper for
+subsequent public reads in that MCP process. This avoids mixing admitted browser
+reads with repeated anonymous HTTP probes. Source cooldowns still apply.
 On Windows the server can provision and start it hidden automatically. An
 already running compatible helper is reused and never stopped by this server.
 The server stops only a helper process it owns. No browser/session cookies are
