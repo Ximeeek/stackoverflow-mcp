@@ -1,0 +1,31 @@
+{
+  "name": "stackoverflow-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HTML-first, read-only Stack Overflow research tools for Model Context Protocol clients.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "bin": { "stackoverflow-mcp": "dist/server.js" },
+  "repository": { "type": "git", "url": "git+https://github.com/Ximeeek/stackoverflow-mcp.git" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc --noEmit -p tsconfig.json",
+    "test": "tsx --test tests/*.test.ts",
+    "test:health": "node scripts/health-check.mjs",
+    "test:live": "node scripts/live-smoke.mjs",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "cheerio": "1.2.0",
+    "turndown": "7.2.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/turndown": "5.0.6",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  }
+}
