@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 // Mirrors the public schema-1 checks in catalog.rs and setup.rs at hub revision
-// 1257fac310554be34ab4b6b5dc9d5411bc2c3eca. This tests source compatibility;
-// admission to the hub's separately compiled catalog is not implied.
+// 6d0af3bd727baf08985c11c20369bb96219b936b, which admits this source. These
+// checks are offline source-contract tests, not a full hub lifecycle rerun.
 const readJson = (name: string): any => JSON.parse(readFileSync(new URL(`../${name}`, import.meta.url), 'utf8'));
 const manifest = readJson('xim3k-hub.json');
 const setup = readJson('xim3k-hub.setup.json');
@@ -114,6 +114,31 @@ test('hub manifest matches schema, entrypoint, runtime, frozen installation, and
   assert.equal(lock.packages[''].version, pkg.version);
   assert.equal(typeof pkg.scripts.build, 'string');
   assert.equal(pkg.engines.node, '>=22');
+});
+
+test('source matches the admitted hub launch defaults and preinstallation settings', () => {
+  // The reviewed hub catalog's explicit Stack Overflow fallback launch recipe.
+  assert.deepEqual(manifest.launch.env, {
+    STACKOVERFLOW_TRANSPORT: 'auto',
+    STACKOVERFLOW_TIMEOUT_MS: '20000',
+    STACKOVERFLOW_OPERATION_TIMEOUT_MS: '120000',
+  });
+  assert.equal(readJson('package.json').repository.url, 'git+https://github.com/Ximeeek/stackoverflow-mcp.git');
+  const reviewedHubFields = new Map([
+    ['STACKOVERFLOW_TRANSPORT', 'auto'],
+    ['STACKOVERFLOW_SOLVER_AUTO_START', 'true'],
+    ['STACKOVERFLOW_SOLVER_URL', 'http://127.0.0.1:8191/v1'],
+    ['STACKOVERFLOW_TIMEOUT_MS', '20000'],
+    ['STACKOVERFLOW_OPERATION_TIMEOUT_MS', '120000'],
+  ]);
+  for (const [key, placeholder] of reviewedHubFields) {
+    const field = setup.fields.find((entry: any) => entry.key === key);
+    assert.ok(field, `The admitted hub setting ${key} must remain configurable`);
+    assert.equal(field.placeholder, placeholder);
+    assert.equal(field.secret, false);
+  }
+  assert.deepEqual(setup.fields.find((entry: any) => entry.key === 'STACKOVERFLOW_TRANSPORT').options.map((option: any) => option.value), ['auto', 'http', 'solver']);
+  assert.deepEqual(setup.fields.find((entry: any) => entry.key === 'STACKOVERFLOW_SOLVER_AUTO_START').options.map((option: any) => option.value), ['true', 'false']);
 });
 
 test('manifest rejects unsafe launch paths, unknown fields, identity changes, and environment escapes', () => {

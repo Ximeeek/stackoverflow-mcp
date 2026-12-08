@@ -7,22 +7,22 @@ Launch: `node dist/server.js`, no arguments, stdio only.
 
 ## Catalog admission
 
-This repository follows the source contract documented in
-[xim3k-hub/docs/ADDING-MCPS.md](https://github.com/Ximeeek/xim3k-hub/blob/main/docs/ADDING-MCPS.md).
-The audited hub revision, `1257fac310554be34ab4b6b5dc9d5411bc2c3eca`, does **not**
-include `stackoverflow` in its compiled catalog. A compatible manifest does not
-make a new repository discoverable. Catalog admission needs a reviewed hub
-change and a new desktop release. This project does not modify the hub.
+The source contract was checked read-only on 2026-12-08 against xim3k-hub main
+revision `6d0af3bd727baf08985c11c20369bb96219b936b` and its
+[Adding and maintaining an MCP guide](https://github.com/Ximeeek/xim3k-hub/blob/6d0af3bd727baf08985c11c20369bb96219b936b/docs/ADDING-MCPS.md).
+That revision admits `stackoverflow` in both the backend and frontend catalogs
+with prefix `STACKOVERFLOW_` and the label **In development — May not work as
+expected**. Its explicit fallback recipe matches this manifest: npm, Node 22+,
+`dist/server.js`, no arguments, the same public defaults, and at least ten tools.
+The hub's [admission record](https://github.com/Ximeeek/xim3k-hub/blob/6d0af3bd727baf08985c11c20369bb96219b936b/docs/STACKOVERFLOW-INTEGRATION.md)
+records installation and offline launcher checks against source revision
+`5800582a0e83e15e308f2fd19c07db2145f51495` (version `1.0.1`).
 
-Until admission, configure an MCP client to run this repository's built entrypoint
-directly; see the README. Do not register `xim3k-hub --mcp stackoverflow` against
-a hub version that does not include this source.
-
-For admission, the hub maintainer must add the backend catalog entry with prefix
-`STACKOVERFLOW_`, explicit configuration fields, matching frontend catalog and
-prefix/filter mappings, source notes/artwork, expected source lists in smoke
-checks, and documentation. Standard client configuration adapters do not need
-changes. The normal signed desktop publication process remains the hub's concern.
+Use a hub release containing this admission to configure the stable
+`xim3k-hub --mcp stackoverflow` launcher. Older releases without the catalog entry
+need a hub application update or the direct stdio registration in the README.
+Compatible source-only fixes preserve the existing launcher and require no hub
+repository change. This project does not modify the hub.
 
 ## Discovery and launch environment
 
@@ -97,8 +97,13 @@ npm test
 npm run test:health
 ```
 
-`tests/hub.test.ts` checks the manifest/setup rules against the audited Rust
-validators, including rejection cases. `scripts/health-check.mjs` performs raw
+`tests/hub.test.ts` checks the manifest/setup rules against the reviewed Rust
+validators in `src-tauri/src/catalog.rs` and `src-tauri/src/setup.rs`, including
+rejection cases, the admitted launch defaults, and configuration field meanings.
+The read-only review also checked launch cwd/environment and discovery in
+`src-tauri/src/health.rs`, frozen install/activation/rollback in
+`src-tauri/src/manager.rs`, and the frontend identity/prefix in `src/model.ts`.
+`scripts/health-check.mjs` performs raw
 JSON-RPC discovery requesting `2024-11-05`, follows tool cursors, calls local
 `source_status`, and verifies protocol-only output from an independent temporary
 working directory. Its preload guard rejects attempted network and child-process
@@ -110,8 +115,12 @@ provision the documented helper. Offline discovery is not evidence of live
 source admission. A successful local source check is not proof that every IP,
 challenge variation, or future source markup will work.
 
-Full hub install/update/cancel/rollback/uninstall/reinstall and automatic client
-sync checks require future catalog admission. They are not claimed by this
-repository's source-contract or stdio tests. When admitted, run the hub's source
-or debug build in an isolated `XIM3K_HUB_DATA_DIR` and synthetic client homes;
-never use personal client settings as test fixtures.
+The referenced hub admission record covers its isolated initial install,
+idempotent update, uninstall/reinstall, stable launcher, and client-registration
+checks for source revision `5800582`. It is historical evidence, not a rerun
+against every later source commit. This repository's source-contract and stdio
+tests do not execute the full hub lifecycle. For future integration validation,
+run the hub's source or debug build in an isolated `XIM3K_HUB_DATA_DIR` and
+synthetic client homes. The hub provides
+`scripts/stackoverflow-admission-smoke.mjs` for its admission lane. Never use
+personal client settings as test fixtures.

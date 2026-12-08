@@ -56,10 +56,14 @@ This repository includes `xim3k-hub.json`, guided setup metadata and the complet
 [compatibility contract](HUB-COMPATIBILITY.md). It builds from a locked GitHub
 source ZIP and starts offline from the hub's independent durable working directory.
 
-**The audited hub release does not yet include Stack Overflow in its compiled
-catalog.** A compatible source manifest does not add a catalog entry. Admission
-requires a future hub release; no hub files are changed by this project. Until
-then, use the direct stdio registration above.
+The reviewed hub main revision `6d0af3bd727baf08985c11c20369bb96219b936b`
+includes Stack Overflow as **In development — May not work as expected**.
+Use a hub release containing that catalog admission and its stable
+`xim3k-hub --mcp stackoverflow` launcher. Earlier hub releases need an application
+update or the direct stdio registration above. Compatible MCP updates retain
+the existing launcher; no hub files are changed by this project. See the
+[hub admission record](https://github.com/Ximeeek/xim3k-hub/blob/6d0af3bd727baf08985c11c20369bb96219b936b/docs/STACKOVERFLOW-INTEGRATION.md)
+for its installation/startup evidence and limits.
 
 ## Tools
 
