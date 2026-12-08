@@ -14,6 +14,8 @@ export interface HtmlDocument {
   transport: 'http' | 'solver_html';
   httpStatus: number | null;
   httpStatusSource: 'observed' | 'unknown';
+  /** Helper-reported source status is not a directly observed native HTTP status. */
+  helperReportedHttpStatus?: number;
 }
 interface Cached { document: HtmlDocument; storedAt: number; bytes: number }
 interface Entry {
@@ -23,6 +25,17 @@ interface Entry {
 }
 type Manager = Pick<SolverManager, 'prepareAccess' | 'status' | 'close'>;
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+const CHALLENGE_PREFIX_BYTES = 24_000;
+
+function emptyCommentsAllowed(requestedUrl: string, sourceUrl: string, status: number): boolean {
+  const requested = /^\/posts\/(\d+)\/comments\/?$/.exec(new URL(requestedUrl).pathname);
+  const source = /^\/posts\/(\d+)\/comments\/?$/.exec(new URL(sourceUrl).pathname);
+  return status === 200 && !!requested && requested[1] === source?.[1];
+}
+
+function sourceError(error: AppError, details: Record<string, unknown>): AppError {
+  return new AppError(error.code, error.message, { ...details, ...error.details });
+}
 
 export class HtmlTransport {
   private readonly fetchImpl: typeof fetch;
@@ -130,11 +143,25 @@ export class HtmlTransport {
   private async http(entry: Entry): Promise<HtmlDocument> {
     const signal = AbortSignal.any([entry.controller.signal, AbortSignal.timeout(Math.min(this.config.timeoutMs, Math.max(1, entry.deadline - Date.now())))]);
     let sourceUrl = entry.url;
+    let httpStatus: number | null = null;
     try {
       for (let hop = 0; hop <= 5; hop++) {
         this.httpRequests++;
         const response = await abortable(this.fetchImpl(sourceUrl, { method: 'GET', redirect: 'manual', credentials: 'omit', signal, headers: { Accept: 'text/html,application/atom+xml,application/xml;q=0.9,text/plain;q=0.5', 'User-Agent': this.config.userAgent } }), signal);
-        if (response.status === 429) { void response.body?.cancel().catch(() => {}); throw this.rateLimit(response.headers.get('retry-after')); }
+        httpStatus = response.status;
+        if (response.headers.get('cf-mitigated')?.trim().toLowerCase() === 'challenge') {
+          void response.body?.cancel().catch(() => {});
+          throw new AppError('CHALLENGE_REQUIRED', 'Stack Overflow requires unattended browser verification.');
+        }
+        if (response.status === 429) {
+          // Cloudflare can use 429 for verification rather than source throttling.
+          // Inspect only bounded page chrome; never mistake post prose for a challenge.
+          let prefix = '';
+          try { prefix = await this.bodyPrefix(response, CHALLENGE_PREFIX_BYTES, signal); }
+          catch (error) { if (signal.aborted) throw error; /* A broken body does not erase the observed 429. */ }
+          identifyPage(prefix, response.status);
+          throw this.rateLimit(response.headers.get('retry-after'));
+        }
         if ([301, 302, 303, 307, 308].includes(response.status)) {
           void response.body?.cancel().catch(() => {});
           const location = response.headers.get('location');
@@ -145,30 +172,32 @@ export class HtmlTransport {
           continue;
         }
         const body = await this.body(response, this.config.maxResponseBytes, signal);
-        identifyPage(body, response.status);
+        identifyPage(body, response.status, response.headers);
         if (response.status === 404 || response.status === 410) throw new AppError('NOT_FOUND', 'The requested Stack Overflow document is unavailable.', { httpStatus: response.status });
         if ([401, 403].includes(response.status)) throw new AppError('ACCESS_DENIED', 'Stack Overflow denied access to this public document.', { httpStatus: response.status });
         if (!response.ok) throw new AppError('UPSTREAM_ERROR', 'Stack Overflow returned an unsuccessful response.', { httpStatus: response.status });
         const type = response.headers.get('content-type') || '';
         if (!/^(?:text\/html|application\/(?:atom\+xml|rss\+xml|xml|xhtml\+xml)|text\/xml)\b/i.test(type) && !(sourceUrl.includes('/view-source') && /^text\/plain\b/i.test(type))) throw new AppError('UNEXPECTED_CONTENT', 'Stack Overflow did not return a supported public document.');
-        if (!body.trim() && !/^\/posts\/\d+\/comments\/?$/.test(new URL(sourceUrl).pathname)) throw new AppError('EMPTY_RESPONSE', 'Stack Overflow returned an empty document.');
+        if (!body.trim() && !emptyCommentsAllowed(entry.url, sourceUrl, response.status)) throw new AppError('EMPTY_RESPONSE', 'Stack Overflow returned an empty document.');
         return { html: body, requestedUrl: entry.url, sourceUrl, fetchedAt: new Date().toISOString(), cacheHit: false, cacheAgeMs: 0, transport: 'http', httpStatus: response.status, httpStatusSource: 'observed' };
       }
       throw new AppError('UNSAFE_REDIRECT', 'Stack Overflow exceeded the supported redirect count.');
     } catch (error) {
       if (entry.controller.signal.aborted) throw abortError(entry.controller.signal);
       if (Date.now() >= entry.deadline) throw new AppError('OPERATION_TIMEOUT', 'The complete HTML read exceeded its deadline, including queue wait.');
-      if (error instanceof AppError) throw error;
+      if (error instanceof AppError) throw sourceError(error, { requestedUrl: entry.url, sourceUrl, transport: 'http', httpStatus, httpStatusSource: httpStatus === null ? 'unknown' : 'observed' });
       if (signal.aborted) throw new AppError('TIMEOUT', 'The Stack Overflow HTTP read exceeded its deadline.');
       throw new AppError('NETWORK_ERROR', 'The Stack Overflow HTTP read failed.');
     }
   }
 
   private async solver(entry: Entry): Promise<HtmlDocument> {
-    await this.manager.prepareAccess(entry.controller.signal);
+    await abortable(this.manager.prepareAccess(entry.controller.signal), entry.controller.signal);
     if (entry.controller.signal.aborted) throw abortError(entry.controller.signal);
     const remaining = Math.max(1, Math.min(120_000, entry.deadline - Date.now() - 1000));
     const signal = AbortSignal.any([entry.controller.signal,AbortSignal.timeout(remaining+1000)]);
+    let sourceUrl: string | undefined;
+    let helperReportedHttpStatus: number | undefined;
     try {
       this.solverRequests++;
       const response = await abortable(this.fetchImpl(this.config.solverURL, {
@@ -184,24 +213,42 @@ export class HtmlTransport {
       const solution = value.solution;
       if (!object(solution) || typeof solution.response !== 'string' || typeof solution.url !== 'string' || !Number.isInteger(solution.status) || (solution.status as number) < 100 || (solution.status as number) > 599) throw new AppError('SOLVER_INVALID_RESPONSE', 'The local HTML helper omitted a valid source document.');
       if (Buffer.byteLength(solution.response) > this.config.maxResponseBytes) throw new AppError('RESPONSE_TOO_LARGE', 'The rendered Stack Overflow document exceeds its byte limit.');
-      let sourceUrl: string;
+      helperReportedHttpStatus = solution.status as number;
       try {
         const final = new URL(solution.url);
         if (final.hostname === 'stackoverflow.com' && /^(?:\/cdn-cgi\/challenge|\/(?:nocaptcha|captcha|human-verification)(?:\/|$))/i.test(final.pathname)) throw new AppError('CHALLENGE_UNRESOLVED', 'The helper returned an unresolved verification page.');
         sourceUrl = safeURL(solution.url);
       } catch (error) { if (error instanceof AppError && error.code === 'CHALLENGE_UNRESOLVED') throw error; throw new AppError('UNSAFE_REDIRECT', 'The HTML helper reached an unsupported public read route.'); }
-      if ((solution.status as number) === 429) throw this.rateLimit();
       try { identifyPage(solution.response, solution.status as number); }
       catch (error) { if (error instanceof AppError && error.code === 'CHALLENGE_REQUIRED') throw new AppError('CHALLENGE_UNRESOLVED', 'The helper returned an unresolved verification page.'); throw error; }
+      if ((solution.status as number) === 429) throw this.rateLimit();
       if ([404, 410].includes(solution.status as number)) throw new AppError('NOT_FOUND', 'The requested Stack Overflow document is unavailable.');
       if ([401, 403].includes(solution.status as number)) throw new AppError('ACCESS_DENIED', 'Stack Overflow denied the helper access to this public document.');
-      if ((solution.status as number) >= 400 || !solution.response.trim()) throw new AppError('SOLVER_FAILED', 'The helper did not return a readable public document.');
-      return { html: solution.response, requestedUrl: entry.url, sourceUrl, fetchedAt: new Date().toISOString(), cacheHit: false, cacheAgeMs: 0, transport: 'solver_html', httpStatus: null, httpStatusSource: 'unknown' };
+      if ((solution.status as number) >= 400 || !solution.response.trim() && !emptyCommentsAllowed(entry.url, sourceUrl, solution.status as number)) throw new AppError('SOLVER_FAILED', 'The helper did not return a readable public document.');
+      return { html: solution.response, requestedUrl: entry.url, sourceUrl, fetchedAt: new Date().toISOString(), cacheHit: false, cacheAgeMs: 0, transport: 'solver_html', httpStatus: null, httpStatusSource: 'unknown', helperReportedHttpStatus };
     } catch (error) {
       if (signal.aborted) throw abortError(signal);
-      if (error instanceof AppError) throw error;
+      if (error instanceof AppError) throw sourceError(error, { requestedUrl: entry.url, ...(sourceUrl ? { sourceUrl } : {}), transport: 'solver_html', httpStatus: null, httpStatusSource: 'unknown', ...(helperReportedHttpStatus === undefined ? {} : { helperReportedHttpStatus }) });
       throw new AppError('SOLVER_UNAVAILABLE', 'The local HTML helper request failed.');
     }
+  }
+
+  private async bodyPrefix(response: Response, limit: number, signal: AbortSignal): Promise<string> {
+    if (!response.body) return '';
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let bytes = 0;
+    try {
+      while (bytes < limit) {
+        const result = await abortable(reader.read(), signal);
+        if (result.done) break;
+        const chunk = result.value.subarray(0, limit - bytes);
+        chunks.push(chunk); bytes += chunk.byteLength;
+      }
+      // A prefix can end within a UTF-8 sequence. Replacement at that boundary
+      // cannot create an ASCII challenge marker and must not erase a real 429.
+      return new TextDecoder().decode(Buffer.concat(chunks, bytes));
+    } finally { void reader.cancel().catch(() => {}); try { reader.releaseLock(); } catch { /* An aborted read can still be draining. */ } }
   }
 
   private async body(response: Response, limit: number, signal: AbortSignal): Promise<string> {
@@ -242,10 +289,10 @@ export class HtmlTransport {
   }
 }
 
-function identifyPage(body: string, status: number): void {
+function identifyPage(body: string, status: number, headers?: Headers): void {
   // Restrict challenge markers to page chrome; arbitrary post prose can mention Cloudflare.
   const head = body.slice(0, 24_000);
-  if (/<title[^>]*>\s*(?:Just a moment|Attention Required|Security Verification|Human verification)[^<]*<\/title>/i.test(head) || /\bid=["']challenge-(?:running|stage)["']/i.test(head) || (status >= 400 && /\/cdn-cgi\/challenge-platform\//i.test(head))) throw new AppError('CHALLENGE_REQUIRED', 'Stack Overflow requires unattended browser verification.');
+  if (headers?.get('cf-mitigated')?.trim().toLowerCase() === 'challenge' || /<title[^>]*>\s*(?:Just a moment|Attention Required|Security Verification|Human verification)[^<]*<\/title>/i.test(head) || /\bid=["']challenge-(?:running|stage)["']/i.test(head) || (status >= 400 && /\/cdn-cgi\/challenge-platform\//i.test(head))) throw new AppError('CHALLENGE_REQUIRED', 'Stack Overflow requires unattended browser verification.');
   if (/<title[^>]*>\s*(?:Human verification|Captcha)[^<]*<\/title>/i.test(head)) throw new AppError('CHALLENGE_REQUIRED', 'Stack Overflow requires unattended browser verification.');
 }
 
