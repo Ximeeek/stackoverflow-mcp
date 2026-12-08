@@ -8,6 +8,18 @@ import { AppError, abortError } from './errors.js';
 
 const VERSION = '3.5.2';
 
+/** A misbehaving local peer must not hold preparation open past cancellation. */
+function untilAborted<T>(task: Promise<T>, signal: AbortSignal, release?: (value: T) => void): Promise<T> {
+  if (signal.aborted) { void task.then(value => release?.(value), () => {}); return Promise.reject(abortError(signal)); }
+  return new Promise((resolve, reject) => {
+    const cancel = () => { cleanup(); reject(abortError(signal)); };
+    const cleanup = () => signal.removeEventListener('abort', cancel);
+    signal.addEventListener('abort', cancel, { once: true });
+    task.then(value => { cleanup(); if (signal.aborted) release?.(value); resolve(value); }, error => { cleanup(); reject(error); });
+    if (signal.aborted) cancel();
+  });
+}
+
 /** Reuse a local helper, or provision a pinned helper lazily on Windows. */
 export class SolverManager {
   private owned?: ChildProcess;
@@ -50,15 +62,17 @@ export class SolverManager {
   }
 
   private async probe(signal: AbortSignal): Promise<boolean> {
+    const probeSignal = AbortSignal.any([signal, AbortSignal.timeout(2500)]);
     let response: Response;
-    try { response = await this.fetchImpl(new URL('/', this.config.solverURL), { redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(2500)]) }); }
+    try { response = await untilAborted(this.fetchImpl(new URL('/', this.config.solverURL), { redirect: 'error', signal: probeSignal }), probeSignal,
+      late => { void late.body?.cancel().catch(() => {}); }); }
     catch { if (signal.aborted) throw abortError(signal); return false; }
     if (!response.ok || !/^application\/json\b/i.test(response.headers.get('content-type') || '')) { void response.body?.cancel().catch(() => {}); throw new AppError('SOLVER_UNAVAILABLE', 'The configured local port is not a supported HTML helper.'); }
     const reader = response.body?.getReader();
     if (!reader) throw new AppError('SOLVER_UNAVAILABLE', 'The local HTML helper returned no readiness document.');
     let body = ''; const decoder = new TextDecoder();
     try {
-      for (;;) { const part = await reader.read(); if (part.done) break; body += decoder.decode(part.value, { stream: true }); if (body.length > 4096) throw new AppError('SOLVER_UNAVAILABLE', 'The local helper readiness document is invalid.'); }
+      for (;;) { const part = await untilAborted(reader.read(), probeSignal); if (part.done) break; body += decoder.decode(part.value, { stream: true }); if (body.length > 4096) throw new AppError('SOLVER_UNAVAILABLE', 'The local helper readiness document is invalid.'); }
       let state: any; try { state = JSON.parse(body); } catch { throw new AppError('SOLVER_UNAVAILABLE', 'The local helper readiness document is invalid.'); }
       if (state?.msg !== 'FlareSolverr is ready!' || state?.version !== VERSION) throw new AppError('SOLVER_VERSION_MISMATCH', 'The local HTML helper must be FlareSolverr 3.5.2.');
       if (signal.aborted) throw abortError(signal);
@@ -67,11 +81,12 @@ export class SolverManager {
       if (signal.aborted) throw abortError(signal);
       if (error instanceof AppError) throw error;
       throw new AppError('SOLVER_UNAVAILABLE', 'The local HTML helper readiness read failed.');
-    } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
+    } finally { void reader.cancel().catch(() => {}); reader.releaseLock(); }
   }
 
   private async prepare(preparationSignal: AbortSignal): Promise<Record<string, unknown>> {
     const signal = AbortSignal.any([this.lifetime.signal, preparationSignal, AbortSignal.timeout(this.config.operationTimeoutMs)]);
+    this.ready = false;
     if (await this.probe(signal)) { this.ready = true; return { ...this.status(), reused: true }; }
     this.ready = false;
     if (!this.config.solverAutoStart || process.platform !== 'win32') throw new AppError('SOLVER_UNAVAILABLE', 'Start the local FlareSolverr helper, or enable its Windows automatic startup.');
