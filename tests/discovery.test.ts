@@ -253,3 +253,132 @@ test('a declared oversized response cancels without reading or parsing its body'
   await assert.rejects(client.search({ query: 'python' }), { code: 'RESPONSE_TOO_LARGE' });
   assert.equal(cancelled, true);
 });
+
+test('filtered tag discovery preserves tag identity, counts, sorting and filter state across pages', async t => {
+  for (const sort of ['popular', 'name', 'new'] as const) {
+    let calls = 0;
+    const client = new DiscoveryClient(config(), fake((url, init) => {
+      calls++;
+      assert.equal(url.origin + url.pathname, 'https://api.stackexchange.com/2.3/tags');
+      assert.equal(url.searchParams.get('site'), 'stackoverflow');
+      assert.equal(url.searchParams.get('filter'), 'default');
+      assert.equal(url.searchParams.get('inname'), 'Async');
+      assert.equal(url.searchParams.get('sort'), sort === 'new' ? 'creation' : sort);
+      assert.equal(url.searchParams.get('order'), sort === 'name' ? 'asc' : 'desc');
+      assert.equal(url.searchParams.get('page'), String(calls));
+      assert.equal(url.searchParams.get('pagesize'), '2');
+      assert.equal(init?.credentials, 'omit');
+      assert.equal(init?.redirect, 'manual');
+      return Response.json(envelope({ items: [{ name: calls === 1 ? 'async' : 'async-await', count: calls === 1 ? 42 : 9 }], has_more: calls === 1 }));
+    }));
+    t.after(() => client.close());
+    const first = await client.tags(' Async ', sort, 1, 2);
+    assert.deepEqual(first.items, [{ name: 'async', url: 'https://stackoverflow.com/questions/tagged/async', questionCount: 42, questionCountRaw: '42', questionCountApproximate: false, excerpt: '' }]);
+    assert.equal(first.pagination.nextPage, 2);
+    assert.equal(first.source.sourceType, 'stackexchange_api');
+    assert.equal(first.source.httpStatus, 200);
+    assert.match(first.limitations.join(' '), /not a native HTML directory/);
+    assert.match(first.limitations.join(' '), /wiki excerpts are not supplied/);
+    const second = await client.tags(' Async ', sort, first.pagination.nextPage!, 2);
+    assert.equal(second.items[0].name, 'async-await');
+    assert.equal(second.pagination.nextPage, null);
+    assert.equal(calls, 2);
+  }
+});
+
+test('tag filtering supports encoded native names and a genuine impossible-query empty result', async t => {
+  const client = new DiscoveryClient(config(), fake(url => Response.json(envelope({
+    items: url.searchParams.get('inname') === 'c#' ? [{ name: 'c#', count: 123 }] : [], has_more: false,
+  }))));
+  t.after(() => client.close());
+  const csharp = await client.tags('c#');
+  assert.equal(csharp.items[0].url, 'https://stackoverflow.com/questions/tagged/c%23');
+  assert.equal(new URL(csharp.source.requestedUrl).searchParams.get('inname'), 'c#');
+  const empty = await client.tags('no-such-tag-123456789');
+  assert.deepEqual(empty.items, []);
+  assert.equal(empty.hasMore, false);
+  assert.equal(empty.pagination.nextPage, null);
+});
+
+test('invalid tag filters fail before traffic and malformed or unrelated tag rows never become empty success', async t => {
+  let calls = 0;
+  const invalidClient = new DiscoveryClient(config(), fake(() => { calls++; return Response.json(envelope()); }));
+  t.after(() => invalidClient.close());
+  for (const query of ['', '   ', 'a'.repeat(101), 'async\n', null, 123]) await assert.rejects(invalidClient.tags(query as any), { code: 'INVALID_INPUT' });
+  await assert.rejects(invalidClient.tags('async', 'votes' as any), { code: 'INVALID_INPUT' });
+  await assert.rejects(invalidClient.tags('async', 'name', 0), { code: 'INVALID_INPUT' });
+  await assert.rejects(invalidClient.tags('async', 'name', 1, 101), { code: 'INVALID_INPUT' });
+  assert.equal(calls, 0);
+  for (const payload of [
+    {}, { items: [], has_more: 'false' },
+    envelope({ items: [{ name: 'async' }] }), envelope({ items: [{ name: 'async', count: '42' }] }),
+    envelope({ items: [{ name: 'async', count: -1 }] }), envelope({ items: [{ name: 'async', count: 1.5 }] }),
+    envelope({ items: [{ name: 'invalid/tag', count: 42 }] }), envelope({ items: [{ name: 'javascript', count: 42 }] }),
+    envelope({ items: [question()] }),
+  ]) {
+    const client = new DiscoveryClient(config(), fake(() => Response.json(payload))); t.after(() => client.close());
+    await assert.rejects(client.tags('async'), { code: 'API_PARSE_ERROR' });
+  }
+});
+
+test('tag discovery shares API backoff and exhausted quota with question and linked discovery', async t => {
+  for (const firstKind of ['tags', 'questions'] as const) {
+    let calls = 0;
+    const client = new DiscoveryClient(config(), fake(url => {
+      calls++;
+      return Response.json(envelope({ items: url.pathname.endsWith('/tags') ? [{ name: 'async', count: 42 }] : [question()], backoff: 10 }));
+    }));
+    t.after(() => client.close());
+    if (firstKind === 'tags') assert.equal((await client.tags('async')).backoffSeconds, 10);
+    else assert.equal((await client.search({ query: 'async' })).backoffSeconds, 10);
+    await assert.rejects(client.tags('other'), { code: 'API_BACKOFF' });
+    await assert.rejects(client.search({ query: 'other' }), { code: 'API_BACKOFF' });
+    await assert.rejects(client.linked(42), { code: 'API_BACKOFF' });
+    assert.equal(calls, 1);
+  }
+  let calls = 0;
+  const exhausted = new DiscoveryClient(config(), fake(() => {
+    calls++;
+    return Response.json(envelope({ items: [{ name: 'async', count: 42 }], quota_remaining: 0 }));
+  }));
+  t.after(() => exhausted.close());
+  const last = await exhausted.tags('async');
+  assert.equal(last.items[0].name, 'async');
+  assert.equal(last.quotaRemaining, 0);
+  await assert.rejects(exhausted.tags('other'), { code: 'API_QUOTA_EXHAUSTED' });
+  await assert.rejects(exhausted.search({ query: 'async' }), { code: 'API_QUOTA_EXHAUSTED' });
+  assert.equal(calls, 1);
+});
+
+test('tag reads share removable admission queues, cancellation and operation deadlines', { timeout: 2000 }, async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  let calls = 0;
+  const client = new DiscoveryClient(config({ operationTimeoutMs: 70 }), fake(() => { calls++; return new Promise<Response>(() => {}); }));
+  t.after(() => client.close());
+  const first = client.tags('async').catch(error => error);
+  const controller = new AbortController();
+  const cancelled = client.tags('cancelled', 'popular', 1, 50, controller.signal).catch(error => error);
+  const rest = Array.from({ length: 14 }, (_, index) => client.search({ query: `queued-${index}` }).catch(error => error));
+  await assert.rejects(client.tags('overflow'), { code: 'CLIENT_BUSY' });
+  controller.abort();
+  assert.equal((await cancelled).code, 'CANCELLED');
+  const replacement = client.tags('replacement').catch(error => error);
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  t.mock.timers.tick(71);
+  const results = await Promise.all([first, ...rest, replacement]);
+  assert.ok(results.every(error => error.code === 'OPERATION_TIMEOUT'));
+  assert.equal(calls, 1);
+});
+
+test('tag discovery retains response byte limits, redirects and genuine API rate limits', async t => {
+  for (const [response, code] of [
+    [new Response(null, { status: 302, headers: { location: 'https://example.org/tags' } }), 'API_REDIRECT'],
+    [new Response('rate limited', { status: 429, headers: { 'retry-after': '7' } }), 'API_RATE_LIMITED'],
+    [new Response('oversize', { headers: { 'content-length': String(2 * 1024 * 1024 + 1) } }), 'RESPONSE_TOO_LARGE'],
+    [new Response(new Uint8Array([0xc3, 0x28])), 'API_PARSE_ERROR'],
+  ] as const) {
+    const client = new DiscoveryClient(config(), fake(() => response)); t.after(() => client.close());
+    await assert.rejects(client.tags('async'), { code });
+  }
+});

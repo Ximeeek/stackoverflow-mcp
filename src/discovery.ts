@@ -42,8 +42,17 @@ export interface DiscoveryItem {
   license: { name: string | null; url: string | null; source: 'api' | 'unknown' };
 }
 
-export interface DiscoveryResult {
-  items: DiscoveryItem[];
+export interface TagDiscoveryItem {
+  name: string;
+  url: string;
+  questionCount: number;
+  questionCountRaw: string;
+  questionCountApproximate: false;
+  excerpt: '';
+}
+
+export interface DiscoveryResult<T = DiscoveryItem> {
+  items: T[];
   pagination: { page: number; nextPage: number | null; nextUrl: null };
   hasMore: boolean;
   quotaRemaining: number | null;
@@ -72,7 +81,9 @@ interface Entry {
   timer?: ReturnType<typeof setTimeout>;
   deadline: number;
   settled: boolean;
-  resolve: (value: DiscoveryResult) => void;
+  decode: (value: unknown) => unknown;
+  limitations: string[];
+  resolve: (value: DiscoveryResult<unknown>) => void;
   reject: (error: unknown) => void;
 }
 
@@ -179,6 +190,28 @@ function normalized(raw: unknown): DiscoveryItem {
   };
 }
 
+function questionLimitations(linked = false): string[] {
+  return [
+    'Supplementary official API discovery, not native HTML search. Results contain question summaries only; no question bodies, answers or comments are substituted.',
+    linked
+      ? 'Linked questions come from the official API relationship endpoint; native sidebar/listing equivalence is not established.'
+      : 'API query semantics differ from native Stack Overflow search syntax. Use tagged/title/accepted/answers/date filters explicitly; arbitrary native operators are not translated by this client.',
+    'Keyless API quotas, backoff and upstream result limits apply. hasMore and nextPage describe this response, not exhaustive corpus coverage.',
+    'An accepted answer is reported only when accepted_answer_id exists; is_answered alone does not establish acceptance. Read original posts through the HTML tools.',
+    'Date filters are UTC seconds; a YYYY-MM-DD boundary means midnight UTC. minScore is supported only with sort=votes.'
+  ];
+}
+
+function normalizedTag(raw: unknown, query: string): TagDiscoveryItem {
+  if (!object(raw) || typeof raw.name !== 'string' || raw.name.length > 80
+    || !/^[a-zA-Z0-9.+#_-]+$/.test(raw.name) || !nonnegative(raw.count)
+    || !raw.name.toLowerCase().includes(query.toLowerCase())) return parseError();
+  return {
+    name: raw.name, url: `https://stackoverflow.com/questions/tagged/${encodeURIComponent(raw.name)}`,
+    questionCount: raw.count, questionCountRaw: String(raw.count), questionCountApproximate: false, excerpt: ''
+  };
+}
+
 /** Explicit supplementary discovery only. Original posts still come from HTML. */
 export class DiscoveryClient {
   private readonly fetchImpl: typeof fetch;
@@ -205,7 +238,7 @@ export class DiscoveryClient {
   }
 
   async search(input: DiscoveryInput = {}, signal?: AbortSignal): Promise<DiscoveryResult> {
-    return this.enqueue(buildURL(input), signal);
+    return this.enqueue({ ...buildURL(input), decode: normalized, limitations: questionLimitations() }, signal);
   }
 
   async linked(questionId: number, page = 1, pageSize = 50, signal?: AbortSignal): Promise<DiscoveryResult> {
@@ -213,16 +246,35 @@ export class DiscoveryClient {
     const request = buildURL({ sort: 'votes', page, pageSize });
     const target = new URL(request.url);
     target.pathname = `/2.3/questions/${questionId}/linked`;
-    return this.enqueue({ url: target.href, page: request.page }, signal);
+    return this.enqueue({ url: target.href, page: request.page, decode: normalized, limitations: questionLimitations(true) }, signal);
   }
 
-  private async enqueue(request: { url: string; page: number }, signal?: AbortSignal): Promise<DiscoveryResult> {
+  async tags(query: string, sort: 'popular' | 'name' | 'new' = 'popular', page = 1, pageSize = 50, signal?: AbortSignal): Promise<DiscoveryResult<TagDiscoveryItem>> {
+    if (typeof query !== 'string' || !query.trim() || query.length > 100 || /[\u0000-\u001f\u007f]/.test(query)) invalid('Tag query must be nonempty text of at most 100 characters without control characters.');
+    if (!['popular', 'name', 'new'].includes(sort)) invalid('Tag discovery sort must be popular, name or new.');
+    const filter = query.trim();
+    const request = buildURL({ page, pageSize });
+    const target = new URL(request.url);
+    target.pathname = '/2.3/tags';
+    target.searchParams.set('inname', filter);
+    target.searchParams.set('sort', sort === 'new' ? 'creation' : sort);
+    target.searchParams.set('order', sort === 'name' ? 'asc' : 'desc');
+    return this.enqueue({ url: target.href, page: request.page, decode: raw => normalizedTag(raw, filter), limitations: [
+      'Official Stack Exchange API tag discovery with the explicit inname tag-name filter; this is not a native HTML directory response.',
+      'Tag question counts are API counts. Tag wiki excerpts are not supplied; an empty excerpt does not establish an absent wiki.',
+      'Keyless API quotas, backoff and upstream result limits apply. hasMore and nextPage describe this response, not exhaustive corpus coverage.'
+    ] }, signal);
+  }
+
+  private async enqueue<T>(request: { url: string; page: number; decode: (value: unknown) => T; limitations: string[] }, signal?: AbortSignal): Promise<DiscoveryResult<T>> {
     if (this.closed) throw new AppError('TRANSPORT_CLOSED', 'The supplementary discovery client has closed.');
     if (signal?.aborted) throw abortError(signal);
     this.checkAdmission();
     if (this.waiting.length + Number(!!this.active) >= MAX_PENDING) throw new AppError('CLIENT_BUSY', 'The supplementary discovery queue is full. Retry after pending reads finish.');
     return new Promise((resolve, reject) => {
-      const entry: Entry = { ...request, controller: new AbortController(), caller: signal, deadline: Date.now() + this.config.operationTimeoutMs, settled: false, resolve, reject };
+      const entry: Entry = { ...request, controller: new AbortController(), caller: signal, deadline: Date.now() + this.config.operationTimeoutMs, settled: false,
+        // Queue entries erase their item type; each request retains its decoder.
+        resolve: value => resolve(value as DiscoveryResult<T>), reject };
       entry.abort = () => this.interrupt(entry, abortError(signal!));
       signal?.addEventListener('abort', entry.abort, { once: true });
       entry.timer = setTimeout(() => this.interrupt(entry, new AppError('OPERATION_TIMEOUT', 'The supplementary discovery deadline expired, including queue wait.')), this.config.operationTimeoutMs);
@@ -236,7 +288,7 @@ export class DiscoveryClient {
   }
 
   private interrupt(entry: Entry, error: AppError) { if (!entry.settled) { entry.controller.abort(error); this.finish(entry, error); } }
-  private finish(entry: Entry, error?: unknown, value?: DiscoveryResult) {
+  private finish(entry: Entry, error?: unknown, value?: DiscoveryResult<unknown>) {
     if (entry.settled) return;
     entry.settled = true; clearTimeout(entry.timer);
     if (entry.abort) entry.caller?.removeEventListener('abort', entry.abort);
@@ -249,7 +301,7 @@ export class DiscoveryClient {
     this.activeTask = this.perform(entry).then(result => this.finish(entry, undefined, result), error => this.finish(entry, error)).finally(() => { this.active = undefined; this.pump(); });
   }
 
-  private async perform(entry: Entry): Promise<DiscoveryResult> {
+  private async perform(entry: Entry): Promise<DiscoveryResult<unknown>> {
     this.checkAdmission();
     const pause = Math.max(0, this.lastStarted + this.config.requestIntervalMs - Date.now());
     if (pause) try { await delay(pause, undefined, { signal: entry.controller.signal }); } catch { throw abortError(entry.controller.signal); }
@@ -283,22 +335,14 @@ export class DiscoveryClient {
         backoffSeconds: backoff, quotaRemaining: this.quotaRemaining
       });
       if (!Array.isArray(data.items) || data.items.length > 100 || typeof data.has_more !== 'boolean') return parseError();
-      const items = data.items.map(normalized);
+      const items = data.items.map(entry.decode);
       if (signal.aborted) throw abortError(signal);
       if (Date.now() >= entry.deadline) throw new AppError('OPERATION_TIMEOUT', 'The supplementary discovery deadline expired, including response processing.');
       return {
         items, pagination: { page: entry.page, nextPage: data.has_more ? entry.page + 1 : null, nextUrl: null },
         hasMore: data.has_more, quotaRemaining: this.quotaRemaining, quotaMax: this.quotaMax, backoffSeconds: backoff,
         source: { sourceType: 'stackexchange_api', requestedUrl: entry.url, sourceUrl: entry.url, fetchedAt: new Date().toISOString(), cacheHit: false, cacheAgeMs: 0, httpStatus: response.status, httpStatusSource: 'observed', untrustedContent: true },
-        limitations: [
-          'Supplementary official API discovery, not native HTML search. Results contain question summaries only; no question bodies, answers or comments are substituted.',
-          new URL(entry.url).pathname.endsWith('/linked')
-            ? 'Linked questions come from the official API relationship endpoint; native sidebar/listing equivalence is not established.'
-            : 'API query semantics differ from native Stack Overflow search syntax. Use tagged/title/accepted/answers/date filters explicitly; arbitrary native operators are not translated by this client.',
-          'Keyless API quotas, backoff and upstream result limits apply. hasMore and nextPage describe this response, not exhaustive corpus coverage.',
-          'An accepted answer is reported only when accepted_answer_id exists; is_answered alone does not establish acceptance. Read original posts through the HTML tools.',
-          'Date filters are UTC seconds; a YYYY-MM-DD boundary means midnight UTC. minScore is supported only with sort=votes.'
-        ]
+        limitations: entry.limitations
       };
     } catch (error) {
       if (entry.controller.signal.aborted) throw abortError(entry.controller.signal);
