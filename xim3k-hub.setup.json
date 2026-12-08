@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "title": "Choose Stack Overflow access",
+  "description": "Public HTML research needs no account or API key. Automatic access tries HTTP and a local solver. Windows can provision and start the pinned helper lazily during a source request. Other systems can use an existing local helper. Source challenges and network failures are returned explicitly.",
+  "fields": [
+    {
+      "key": "STACKOVERFLOW_TRANSPORT",
+      "label": "HTML transport",
+      "description": "Automatic HTTP with solver recovery, direct HTTP only, or solver only.",
+      "secret": false,
+      "placeholder": "auto",
+      "options": [
+        { "value": "auto", "label": "Automatic" },
+        { "value": "http", "label": "HTTP only" },
+        { "value": "solver", "label": "Local solver" }
+      ]
+    },
+    {
+      "key": "STACKOVERFLOW_SOLVER_AUTO_START",
+      "label": "Provision Windows helper",
+      "description": "Allow lazy installation and startup of the pinned local helper on Windows. No browser or helper starts during MCP discovery.",
+      "secret": false,
+      "placeholder": "true",
+      "options": [
+        { "value": "true", "label": "Enabled" },
+        { "value": "false", "label": "Disabled" }
+      ]
+    },
+    {
+      "key": "STACKOVERFLOW_SOLVER_URL",
+      "label": "Local solver endpoint",
+      "description": "An existing local FlareSolverr-compatible /v1 endpoint. This MCP does not need an API credential. The endpoint is a local service address, not an OpenAI key or a Stack Overflow login.",
+      "secret": false,
+      "placeholder": "http://127.0.0.1:8191/v1"
+    },
+    {
+      "key": "STACKOVERFLOW_TIMEOUT_MS",
+      "label": "HTTP timeout (milliseconds)",
+      "description": "Per-request HTTP timeout. Default 20000; the overall operation deadline also applies.",
+      "secret": false,
+      "placeholder": "20000"
+    },
+    {
+      "key": "STACKOVERFLOW_OPERATION_TIMEOUT_MS",
+      "label": "Operation timeout (milliseconds)",
+      "description": "Overall research-call budget, including queueing and helper recovery. Default 120000, maximum 300000. Configure the MCP client's tool timeout to allow this budget.",
+      "secret": false,
+      "placeholder": "120000"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "autonomous",
+      "label": "Automatic public research",
+      "description": "No credentials. Try direct HTTP and recover challenges through a local helper. Windows may lazily install and start its pinned helper; other systems need an existing helper for challenged pages.",
+      "values": {
+        "STACKOVERFLOW_TRANSPORT": "auto",
+        "STACKOVERFLOW_SOLVER_AUTO_START": "true"
+      },
+      "clear": [],
+      "fields": ["STACKOVERFLOW_TIMEOUT_MS", "STACKOVERFLOW_OPERATION_TIMEOUT_MS"],
+      "required": []
+    },
+    {
+      "id": "external-local-helper",
+      "label": "Existing local helper",
+      "description": "Use your already running local FlareSolverr-compatible helper. Enter its /v1 endpoint. No helper is installed or started by this profile, and no API credential is needed.",
+      "values": {
+        "STACKOVERFLOW_TRANSPORT": "solver",
+        "STACKOVERFLOW_SOLVER_AUTO_START": "false"
+      },
+      "clear": [],
+      "fields": ["STACKOVERFLOW_SOLVER_URL", "STACKOVERFLOW_TIMEOUT_MS", "STACKOVERFLOW_OPERATION_TIMEOUT_MS"],
+      "required": ["STACKOVERFLOW_SOLVER_URL"]
+    },
+    {
+      "id": "http-only",
+      "label": "Direct HTTP only",
+      "description": "Use direct public HTML requests. Challenge pages return an explicit access error; no helper or browser is installed or started.",
+      "values": {
+        "STACKOVERFLOW_TRANSPORT": "http",
+        "STACKOVERFLOW_SOLVER_AUTO_START": "false"
+      },
+      "clear": ["STACKOVERFLOW_SOLVER_URL"],
+      "fields": ["STACKOVERFLOW_TIMEOUT_MS", "STACKOVERFLOW_OPERATION_TIMEOUT_MS"],
+      "required": []
+    }
+  ]
+}

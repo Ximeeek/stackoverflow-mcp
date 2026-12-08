@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "stackoverflow",
+  "name": "Stack Overflow",
+  "category": "hacking-mcp",
+  "runtime": {
+    "kind": "node",
+    "minimumMajor": 22
+  },
+  "install": {
+    "packageManager": "npm",
+    "buildScript": "build",
+    "frozenLockfile": true
+  },
+  "launch": {
+    "entrypoint": "dist/server.js",
+    "args": [],
+    "env": {
+      "STACKOVERFLOW_TRANSPORT": "auto",
+      "STACKOVERFLOW_TIMEOUT_MS": "20000",
+      "STACKOVERFLOW_OPERATION_TIMEOUT_MS": "120000"
+    }
+  },
+  "health": {
+    "minimumTools": 10
+  }
+}
