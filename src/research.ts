@@ -31,8 +31,17 @@ may be diffs, not full snapshots. Read comments separately when their context
 matters. Follow returned nextPage/nextUrl and contentCoverage.nextOffset. One page
 and a recent Atom feed are bounded windows, not complete discussions.
 
-Each read records source URL, fetched time, cache age and transport. fresh=true
-skips this process's cache; it cannot defeat upstream caches. Posts and comments
+Each native read records source URL, fetched time, cache age, transport and
+source.snapshotId for the exact fetched document. fresh=true skips this process's
+cache; it cannot defeat upstream caches. Continue from the
+same cached snapshot when reassembling character windows; compare snapshotId
+between calls and restart reconstruction if the source document changes.
+Secondary text fields expose their own fieldCoverage cursors (for example,
+commentCoverage); pass their nextOffset as contentOffset on the same tool.
+Filtered list_tags calls use official API inname discovery with explicit API
+provenance, counts and page continuation; native directory excerpts are absent.
+Unfiltered tag listings and original post content remain native HTML.
+Posts and comments
 retain author links, dates and available licenses. Stack Overflow content uses
 different CC BY-SA versions by publication period; a missing per-item license
 is reported as unknown. Cite the exact post and author when reusing material.

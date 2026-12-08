@@ -20,9 +20,11 @@ export function boundedEvidence(value: unknown, maximum = 6000, offset = 0): unk
   for (const [key, item] of Object.entries(input)) {
     if (key === 'codeBlocks' || key === 'references' || key === 'html') continue;
     if (key === 'content' && typeof item === 'string') Object.assign(output, contentWindow(item, offset, maximum));
-    else if (['text', 'excerpt', 'description', 'about'].includes(key) && typeof item === 'string' && item.length > maximum) {
-      output[key] = contentWindow(item, 0, maximum).content;
-      output[`${key}Truncated`] = true;
+    else if (['text', 'excerpt', 'description', 'about', 'comment'].includes(key) && typeof item === 'string') {
+      const window = contentWindow(item, offset, maximum);
+      output[key] = window.content;
+      output[`${key}Coverage`] = window.contentCoverage;
+      if (window.contentCoverage.truncated) output[`${key}Truncated`] = true;
     } else output[key] = boundedEvidence(item, maximum, offset);
   }
   return output;
