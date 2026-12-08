@@ -200,7 +200,7 @@ All values come from process environment; `.env` is not automatically loaded.
 | `MAX_RESPONSE_BYTES` | `4194304` | Decoded document cap; helper envelope separately capped. |
 | `MAX_CACHE_ENTRIES` | `64` | LRU document limit; max 256. |
 | `MAX_CACHE_BYTES` | `16777216` | Total in-memory cache byte limit; max 16 MiB. |
-| `USER_AGENT` | `stackoverflow-mcp/1.0.0 (public read-only research)` | Descriptive direct HTTP agent. |
+| `USER_AGENT` | `stackoverflow-mcp/1.0.1 (public read-only research)` | Descriptive direct HTTP agent. |
 
 At most 32 reads can be active/queued. Cancellation removes queued reads and
 aborts active local I/O. FlareSolverr has no remote request-cancellation command;

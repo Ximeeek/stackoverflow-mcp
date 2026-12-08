@@ -21,7 +21,7 @@ const list = { page, itemOffset, maxItems, fresh };
 const body = { contentOffset, maxContentChars, fresh };
 
 export function createServer(client = new StackOverflowClient()) {
-  const server = new McpServer({ name: 'stackoverflow-mcp', version: '1.0.0' }, { instructions: SERVER_INSTRUCTIONS });
+  const server = new McpServer({ name: 'stackoverflow-mcp', version: '1.0.1' }, { instructions: SERVER_INSTRUCTIONS });
   function tool(name: string, description: string, inputSchema: z.ZodRawShape, options: { local?: boolean; mutates?: boolean } = {}) {
     server.registerTool(name, {
       description, inputSchema,

@@ -36,6 +36,16 @@ revision `95eb8d090774cbd00a115f8cb4ea57234d449fd6`. No hub repository is modifi
 Full hub lifecycle/client-sync tests require future catalog admission and are
 not claimed by the source-contract tests.
 
+### Patch validation
+
+The final documentation commit's Ubuntu/Node 24 CI exposed a timing-dependent
+test assumption: an independently queued request can still be within its own
+deadline when the first request expires. Version 1.0.1 advances a controlled test
+clock past both deadlines before checking that expired queued reads never start.
+It preserves the production transport behavior validated by the complete live
+run above and updates package/protocol version metadata. The failure is retained
+at https://github.com/Ximeeek/stackoverflow-mcp/actions/runs/48019319148.
+
 ## Live evidence and limits
 
 Live calls use the real MCP stdio server and public Stack Overflow endpoints.

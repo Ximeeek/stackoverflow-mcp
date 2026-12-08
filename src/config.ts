@@ -33,7 +33,7 @@ export function createConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!['auto', 'http', 'solver'].includes(transport)) throw new AppError('INVALID_CONFIG', 'STACKOVERFLOW_TRANSPORT must be auto, http or solver.');
   const dataDir = path.resolve(env.STACKOVERFLOW_DATA_DIR?.trim() || path.join(process.cwd(), '.state'));
   if (path.parse(dataDir).root === dataDir || /[\u0000-\u001f\u007f]/.test(dataDir)) throw new AppError('INVALID_CONFIG', 'STACKOVERFLOW_DATA_DIR must identify a dedicated local directory.');
-  const userAgent = env.STACKOVERFLOW_USER_AGENT?.trim() || 'stackoverflow-mcp/1.0.0 (public read-only research)';
+  const userAgent = env.STACKOVERFLOW_USER_AGENT?.trim() || 'stackoverflow-mcp/1.0.1 (public read-only research)';
   if (userAgent.length > 256 || /[\u0000-\u001f\u007f]/.test(userAgent)) throw new AppError('INVALID_CONFIG', 'STACKOVERFLOW_USER_AGENT is invalid.');
   return {
     transport: transport as Config['transport'], solverURL: validateSolverURL(env.STACKOVERFLOW_SOLVER_URL?.trim() || 'http://127.0.0.1:8191/v1'),

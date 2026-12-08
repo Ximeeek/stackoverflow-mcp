@@ -203,6 +203,7 @@ test('cancelled queued reads are removed, free capacity, and never reach the net
 });
 
 test('the shared operation budget includes queue time and aborted I/O does not start another expired read', { timeout: 2000 }, async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   let calls = 0; let aborted = false;
   const client = new DiscoveryClient(config({ operationTimeoutMs: 70 }), fake((_url, init) => {
     calls++; init!.signal!.addEventListener('abort', () => { aborted = true; }, { once: true });
@@ -211,6 +212,12 @@ test('the shared operation budget includes queue time and aborted I/O does not s
   t.after(() => client.close());
   const first = client.search({ query: 'first' }).catch(error => error);
   const second = client.search({ query: 'second' }).catch(error => error);
+  // Expire both admissions before promise continuations can drain the queue.
+  // Real timers can start the second read legitimately while its independently
+  // created deadline is still a fraction of a millisecond in the future.
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  t.mock.timers.tick(71);
   const errors = await Promise.all([first, second]);
   assert.ok(errors.every(error => error.code === 'OPERATION_TIMEOUT')); assert.equal(calls, 1); assert.equal(aborted, true);
 });

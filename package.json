@@ -1,13 +1,20 @@
 {
   "name": "stackoverflow-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "HTML-first, read-only Stack Overflow research tools for Model Context Protocol clients.",
   "type": "module",
   "license": "MIT",
-  "engines": { "node": ">=22" },
-  "bin": { "stackoverflow-mcp": "dist/server.js" },
-  "repository": { "type": "git", "url": "git+https://github.com/Ximeeek/stackoverflow-mcp.git" },
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "stackoverflow-mcp": "dist/server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ximeeek/stackoverflow-mcp.git"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "check": "tsc --noEmit -p tsconfig.json",
