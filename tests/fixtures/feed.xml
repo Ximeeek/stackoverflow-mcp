@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:creativeCommons="http://backend.userland.com/creativeCommonsRssModule" xmlns:re="http://purl.org/atompub/rank/1.0">
+    <title type="text">Why is conditional processing of a sorted array faster than of an unsorted array? - Stack Overflow</title>
+    <link rel="self" href="https://stackoverflow.com/feeds/question/11227809" type="application/atom+xml"/>
+    <link rel="alternate" href="https://stackoverflow.com/q/11227809" type="text/html"/>
+    <subtitle>most recent 30 from stackoverflow.com</subtitle>
+    <updated>2026-12-08T07:30:27Z</updated>
+    <id>https://stackoverflow.com/feeds/question/11227809</id>
+    <creativeCommons:license>https://creativecommons.org/licenses/by-sa/4.0/rdf</creativeCommons:license> 
+    <entry>
+        <id>https://stackoverflow.com/q/11227809</id>
+        <re:rank scheme="https://stackoverflow.com">27548</re:rank>
+        <title type="text">Why is conditional processing of a sorted array faster than of an unsorted array?</title>
+            <category scheme="https://stackoverflow.com/tags" term="java"/>
+            <category scheme="https://stackoverflow.com/tags" term="c++"/>
+            <category scheme="https://stackoverflow.com/tags" term="performance"/>
+            <category scheme="https://stackoverflow.com/tags" term="cpu-architecture"/>
+            <category scheme="https://stackoverflow.com/tags" term="branch-prediction"/>
+        <author>
+            <name>GManNickG</name>
+            <uri>https://stackoverflow.com/users/87234</uri>
+        </author>
+        <link rel="alternate" href="https://stackoverflow.com/questions/11227809/why-is-conditional-processing-of-a-sorted-array-faster-than-of-an-unsorted-array"/>
+        <published>2012-06-27T13:51:36Z</published>
+        <updated>2026-09-04T02:36:50Z</updated>
+        <summary type="html">
+            &lt;p&gt;In this C++ code, sorting the data (&lt;em&gt;before&lt;/em&gt; the timed region) makes the primary loop ~6x faster:&lt;/p&gt;
+&lt;pre class=&quot;lang-cpp prettyprint-override&quot;&gt;&lt;code&gt;#include &amp;lt;algorithm&amp;gt;
+#include &amp;lt;ctime&amp;gt;
+#include &amp;lt;iostream&amp;gt;
+
+int main()
+{
+    // Generate data
+    const unsigned arraySize = 32768;
+    int data[arraySize];
+
+    for (unsigned c = 0; c &amp;lt; arraySize; ++c)
+        data[c] = std::rand() % 256;
+
+    // !!! With this, the next loop runs faster.
+    std::sort(data, data + arraySize);
+
+    // Test
+    clock_t start = clock();
+    long long sum = 0;
+    for (unsigned i = 0; i &amp;lt; 100000; ++i)
+    {
+        for (unsigned c = 0; c &amp;lt; arraySize; ++c)
+        {   // Primary loop.
+            if (data[c] &amp;gt;= 128)
+                sum += data[c];
+        }
+    }
+
+    double elapsedTime = static_cast&amp;lt;double&amp;gt;(clock()-start) / CLOCKS_PER_SEC;
+
+    std::cout &amp;lt;&amp;lt; elapsedTime &amp;lt;&amp;lt; &apos;\n&apos;;
+    std::cout &amp;lt;&amp;lt; &amp;quot;sum = &amp;quot; &amp;lt;&amp;lt; sum &amp;lt;&amp;lt; &apos;\n&apos;;
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;ul&gt;
+&lt;li&gt;Without &lt;code&gt;std::sort(data, data + arraySize);&lt;/code&gt;, the code runs in 11.54 seconds.&lt;/li&gt;
+&lt;li&gt;With the sorted data, the code runs in 1.93 seconds.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;(Sorting itself takes more time than this one pass over the array, so it&apos;s not actually worth doing if we needed to calculate this for an unknown array.)&lt;/p&gt;
+&lt;hr /&gt;
+&lt;p&gt;Initially, I thought this might be just a language or compiler anomaly, so I tried Java:&lt;/p&gt;
+&lt;pre class=&quot;lang-java prettyprint-override&quot;&gt;&lt;code&gt;import java.util.Arrays;
+import java.util.Random;
+
+public class Main
+{
+    public static void main(String[] args)
+    {
+        // Generate data
+        int arraySize = 32768;
+        int data[] = new int[arraySize];
+
+        Random rnd = new Random(0);
+        for (int c = 0; c &amp;lt; arraySize; ++c)
+            data[c] = rnd.nextInt() % 256;
+
+        // !!! With this, the next loop runs faster
+        Arrays.sort(data);
+
+        // Test
+        long start = System.nanoTime();
+        long sum = 0;
+        for (int i = 0; i &amp;lt; 100000; ++i)
+        {
+            for (int c = 0; c &amp;lt; arraySize; ++c)
+            {   // Primary loop.
+                if (data[c] &amp;gt;= 128)
+                    sum += data[c];
+            }
+        }
+
+        System.out.println((System.nanoTime() - start) / 1000000000.0);
+        System.out.println(&amp;quot;sum = &amp;quot; + sum);
+    }
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;With a similar but less extreme result.&lt;/p&gt;
+&lt;hr /&gt;
+&lt;p&gt;My first thought was that sorting brings the data into the &lt;a href=&quot;https://en.wikipedia.org/wiki/CPU_cache&quot; rel=&quot;noreferrer&quot;&gt;cache&lt;/a&gt;, but that&apos;s silly because the array was just generated.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;What is going on?&lt;/li&gt;
+&lt;li&gt;Why is processing a sorted array faster than processing an unsorted array?&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;The code is summing up some independent terms, so the order should not matter.&lt;/p&gt;
+&lt;hr /&gt;
+&lt;h2&gt;Related / follow-up Q&amp;amp;As with more modern C++ compilers&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;a href=&quot;https://stackoverflow.com/q/66521344&quot;&gt;Why is processing an unsorted array the same speed as processing a sorted array with modern x86-64 clang?&lt;/a&gt; - &lt;strong&gt;modern C++ compilers auto-vectorize the loop&lt;/strong&gt;, especially when SSE4.1 or AVX2 is available.  This avoids any data-dependent branching so performance isn&apos;t data-dependent.&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://stackoverflow.com/q/28875325&quot;&gt;gcc optimization flag -O3 makes code slower than -O2&lt;/a&gt; - branchless scalar with &lt;code&gt;cmov&lt;/code&gt; can result in a longer dependency chain (especially when GCC chooses poorly), creating a latency bottleneck that makes it slower than branchy asm for the sorted case.&lt;/li&gt;
+&lt;/ul&gt;
+
+        </summary>
+    </entry>
+            <entry>
+        <id>https://stackoverflow.com/questions/11227809/-/11227877#11227877</id>
+        <re:rank scheme="https://stackoverflow.com">4767</re:rank>
+        <title type="text">Answer by Daniel Fischer for Why is conditional processing of a sorted array faster than of an unsorted array?</title>
+        <author>
+            <name>Daniel Fischer</name>
+            <uri>https://stackoverflow.com/users/1011995</uri>
+        </author>
+        <link rel="alternate" href="https://stackoverflow.com/questions/11227809/why-is-conditional-processing-of-a-sorted-array-faster-than-of-an-unsorted-array/11227877#11227877"/>
+        <published>2012-06-27T13:54:45Z</published>
+        <updated>2016-08-05T07:53:10Z</updated>
+        <summary type="html">&lt;p&gt;&lt;strong&gt;Branch prediction.&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;With a sorted array, the condition &lt;code&gt;data[c] &amp;gt;= 128&lt;/code&gt; is first &lt;code&gt;false&lt;/code&gt; for a streak of values, then becomes &lt;code&gt;true&lt;/code&gt; for all later values. That&apos;s easy to predict. With an unsorted array, you pay for the branching cost.&lt;/p&gt;
+</summary>
+    </entry>
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+</feed>

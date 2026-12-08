@@ -1,0 +1,196 @@
+<!doctype html><html><head><title>Stack Overflow fixture</title></head><body><div id="question-header"><h1><a class="question-hyperlink">Why is conditional processing of a sorted array faster than of an unsorted array?</a></h1></div><div class="question js-question" data-questionid="11227809" data-se-share-sheet-license-name="CC BY-SA 4.0" id="question"><div class="s-prose js-post-body" itemprop="text">
+                
+<p>In this C++ code, sorting the data (<em>before</em> the timed region) makes the primary loop ~6x faster:</p>
+<pre class="lang-cpp s-code-block"><code>#include &lt;algorithm&gt;
+#include &lt;ctime&gt;
+#include &lt;iostream&gt;
+
+int main()
+{
+    // Generate data
+    const unsigned arraySize = 32768;
+    int data[arraySize];
+
+    for (unsigned c = 0; c &lt; arraySize; ++c)
+        data[c] = std::rand() % 256;
+
+    // !!! With this, the next loop runs faster.
+    std::sort(data, data + arraySize);
+
+    // Test
+    clock_t start = clock();
+    long long sum = 0;
+    for (unsigned i = 0; i &lt; 100000; ++i)
+    {
+        for (unsigned c = 0; c &lt; arraySize; ++c)
+        {   // Primary loop.
+            if (data[c] &gt;= 128)
+                sum += data[c];
+        }
+    }
+
+    double elapsedTime = static_cast&lt;double&gt;(clock()-start) / CLOCKS_PER_SEC;
+
+    std::cout &lt;&lt; elapsedTime &lt;&lt; '\n';
+    std::cout &lt;&lt; "sum = " &lt;&lt; sum &lt;&lt; '\n';
+}
+</code></pre>
+<ul>
+<li>Without <code>std::sort(data, data + arraySize);</code>, the code runs in 11.54 seconds.</li>
+<li>With the sorted data, the code runs in 1.93 seconds.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+    </div><div class="js-vote-count flex--item d-flex fd-column ai-center fc-theme-body-font fw-bold fs-subheading py4" itemprop="upvoteCount" data-value="27548" data-can-view-vote-counts="false">
+27548        </div><div class="post-signature flex--item">
+<div class="user-info ">
+    <div class="d-flex ">
+        <div class="user-action-time fl-grow1">
+            <a href="/posts/11227809/revisions" title="show all edits to this post" class="js-gps-track" data-gps-track="post.click({ item: 4, priv: 0, post_type: 1 })">edited <span title="2026-04-08 05:35:32Z" class="relativetime">Apr 8 at 5:35</span></a>
+        </div>
+        
+    </div>
+    
+    <div class="user-details">
+        <a href="/users/nodatadumpnocontribution" data-user-id="1536976" dir="auto">NoDataDumpNoContribution</a>
+        
+    </div>
+</div>
+                </div><div class="post-signature owner flex--item">
+                    <div class="user-info user-hover ">
+    <div class="d-flex ">
+        <div class="user-action-time fl-grow1">
+            asked <span title="2012-06-27 13:51:36Z" class="relativetime">Jun 27, 2012 at 13:51</span>
+        </div>
+        
+    </div>
+    
+    <div class="user-details" itemprop="author" itemscope="" itemtype="http://schema.org/Person">
+        <a href="/users/gmannickg" itemprop="url" data-user-id="87234" dir="auto">GManNickG</a><meta itemprop="name" content="GManNickG">
+        
+    </div>
+</div>
+
+
+                </div><div class="comments-list"><li id="comment-87601479" itemprop="comment" itemscope="" itemtype="https://schema.org/Comment" class="comment js-comment " data-comment-id="87601479" data-comment-owner-id="5649936" data-comment-score="170">
+        <div class="js-comment-actions comment-actions">
+            <div class="comment-score js-comment-score js-comment-edit-hide">
+                    <span title="number of 'useful comment' votes received" class="supernova">170</span>
+            </div>
+        </div>
+        <div class="comment-text  js-comment-text-and-form">
+            <div class="comment-body js-comment-edit-hide">
+                
+                <span class="comment-copy" itemprop="text">Another observation is that you don't need to sort the array, but you just need to partition it with the value 128. Sorting is n*log(n), whereas partitioning is just linear. Basically it is just one run of the quick sort partitioning step with the pivot chosen to be 128. Unfortunately in C++ there is just nth_element function, which partition by position, not by value.</span>
+                
+                <div class="d-inline-flex ai-center" itemprop="author" itemscope="" itemtype="https://schema.org/Person">
+                    <div class="d-none" itemprop="name">Šimon Hrabec</div>
+–&nbsp;
+                        <a href="/users/imon-hrabec" data-user-id="5649936" title="923 reputation" class="comment-user" itemprop="url">Šimon Hrabec</a>
+                </div>
+                <div class="d-none" itemprop="datePublished">2018-05-11 12:45:08 +00:00</div>
+                <span class="comment-date" dir="ltr"><a class="comment-link" href="#comment87601479_11227809">
+                    <span class="v-visible-sr">Commented</span>
+                    <span title="2018-05-11 12:45:08Z, License: CC BY-SA 4.0" class="relativetime-clean">May 11, 2018 at 12:45</span>
+                </a></span>
+            </div>
+        </div>
+    </li></div><a href="/questions/tagged/java" class="s-tag post-tag" title="show questions tagged 'java'" aria-label="show questions tagged 'java'" rel="tag" aria-describedby="tag-java-tooltip-container" data-tag-menu-origin="Unknown">java</a><a href="/questions/tagged/c%2b%2b" class="s-tag post-tag" title="show questions tagged 'c++'" aria-label="show questions tagged 'c++'" rel="tag" aria-describedby="tag-c++-tooltip-container" data-tag-menu-origin="Unknown">c++</a><a href="/questions/tagged/performance" class="s-tag post-tag" title="show questions tagged 'performance'" aria-label="show questions tagged 'performance'" rel="tag" aria-describedby="tag-performance-tooltip-container" data-tag-menu-origin="Unknown">performance</a><a href="/questions/tagged/cpu-architecture" class="s-tag post-tag" title="show questions tagged 'cpu-architecture'" aria-label="show questions tagged 'cpu-architecture'" rel="tag" aria-describedby="tag-cpu-architecture-tooltip-container" data-tag-menu-origin="Unknown">cpu-architecture</a><a href="/questions/tagged/branch-prediction" class="s-tag post-tag" title="show questions tagged 'branch-prediction'" aria-label="show questions tagged 'branch-prediction'" rel="tag" aria-describedby="tag-branch-prediction-tooltip-container" data-tag-menu-origin="Unknown">branch-prediction</a></div><div id="answers-header"><h2 data-answercount="25">25 Answers</h2></div><div id="answer-11227902" class="answer js-answer accepted-answer js-accepted-answer " data-answerid="11227902" data-parentid="11227809" data-se-share-sheet-license-name="CC BY-SA 4.0"><div class="s-prose js-post-body" itemprop="text">
+<p><strong>You are a victim of <a href="https://en.wikipedia.org/wiki/Branch_predictor" rel="noreferrer">branch prediction</a> fail.</strong></p>
+<hr>
+<h2>What is Branch Prediction?</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    </div><div class="js-vote-count flex--item d-flex fd-column ai-center fc-theme-body-font fw-bold fs-subheading py4" itemprop="upvoteCount" data-value="35296" data-can-view-vote-counts="false">
+35296        </div><div class="post-signature flex--item fl0">
+<div class="user-info user-hover ">
+    <div class="d-flex ">
+        <div class="user-action-time fl-grow1">
+            <a href="/posts/11227902/revisions" title="show all edits to this post" class="js-gps-track" data-gps-track="post.click({ item: 4, priv: 0, post_type: 2 })">edited <span title="2024-03-04 17:37:13Z" class="relativetime">Mar 4, 2024 at 17:37</span></a>
+        </div>
+        
+    </div>
+    
+    <div class="user-details">
+        <a href="/users/peter-cordes" data-user-id="224132" dir="auto">Peter Cordes</a>
+        
+    </div>
+</div>
+            </div><div class="post-signature flex--item fl0">
+                    <div class="user-info user-hover ">
+    <div class="d-flex ">
+        <div class="user-action-time fl-grow1">
+            answered <span title="2012-06-27 13:56:42Z" class="relativetime">Jun 27, 2012 at 13:56</span>
+        </div>
+        
+    </div>
+    
+    <div class="user-details" itemprop="author" itemscope="" itemtype="http://schema.org/Person">
+        <a href="/users/mysticial" itemprop="url" data-user-id="922184" dir="auto">Mysticial</a><meta itemprop="name" content="Mysticial">
+        
+    </div>
+</div>
+
+
+                </div><div class="comments-list"><div id="follow-up-111173010" itemprop="comment" itemscope="" itemtype="https://schema.org/Comment" role="listitem" data-so-test="reply-parent-comment-0"><!--[--><div class="d-flex fd-column"><!--[--><div class="d-flex g6 wmn0"><div class="flex--item w24"><!--[--><a href="/users/matias-chara" class="s-avatar s-avatar__24 s-user-card--avatar" aria-label="User profile"></a><!--]--><!----></div> <div class="flex--item d-flex fd-column g8 fl-grow1 overflow-hidden wmn0"><div class="d-flex jc-space-between"><div class="flex--item h24 ai-center s-user-card s-user-card__small lh-md"><div class="s-user-card--info" itemprop="author" itemscope="" itemtype="https://schema.org/Person"><div class="d-none" itemprop="name">Matias Chara</div> <div class="s-user-card--awards"><!--[--><a href="/users/matias-chara" class="s-user-card--link d-inline-block truncate wmx2 comment-user lh-sm px2 py2" itemprop="url">Matias Chara</a><!--]--> <a class="comment-link" href="#comment111173010_11227902"><time title="2020-07-12T23:52:48.26Z" class="s-user-card--time ws-nowrap truncate">Jul 12, 2020 at 23:52</time></a> <!--[!--><!--]--> <!--[!--><!--]--></div></div></div><!----></div></div></div><!--]--> <div class="flex--item d-flex g6 fl-grow1 wmn0"><div class="flex--item d-flex fd-column ai-center pt4"><div class="follow-up-thread-line h100 ml12 mr12 pt4 svelte-56stg4"></div></div> <div class="flex--item d-flex fd-column g4 fl-grow1 wmn0"><div itemprop="text" class="flex--item fw-normal fs-body1 mb4 ow-anywhere overflow-x-auto"><!--[--><!---->wait a second, doesnt shifting negative values to the right yield implementation-defined values? int t = (data[c] - 128) &gt;&gt; 31; sum += ~t &amp; data[c];<!----><!--]--></div> <time class="d-none" itemprop="datePublished">2020-07-12T23:52:48.26Z+00:00</time> <!--[--><div class="d-flex g16 pb8"><div class="flex--item d-flex ai-center g16 fl-grow1"><div class="d-flex jc-space-between fl-grow1"><div class="flex--item d-flex ai-center g8"><!--[!--><button class="s-btn s-btn__xs s-btn__outlined s-btn__muted s-btn__icon h24 py2" type="button" data-so-test="vote-button-comment-111173010"><div class="d-flex ai-center g6"><span class="s-btn--icon"><!----><!----><!----></span> <span class="fw-normal fs-caption">69</span></div></button><!--]--> <!--[--><button class="s-btn s-btn__xs s-btn__outlined s-btn__muted h24 py2" type="button" data-so-test="reply-button-comment-111173010"><div class="d-flex ai-center g6"><span class="s-btn--icon"><!----><!----><!----></span> <span class="fw-normal fs-caption">Reply</span></div></button><!--]--> <!--[--><button class="flex--item s-btn s-btn__xs s-btn__outlined s-btn__muted py2 h24" type="button" aria-controls="popover-menu-111173010" aria-expanded="false" aria-label="Open menu" data-controller="s-popover" data-action="s-popover#toggle" data-s-popover-placement="bottom-start" data-s-popover-toggle-class="is-selected" data-so-test="actions-button-comment-111173010"><!----><!----><!----></button> <!--]--></div> <!--[!--><!--]--></div></div></div><!--]--> <!--[!--><!--]--></div></div></div><!--]--></div></div></div></body></html>

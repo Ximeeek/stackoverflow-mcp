@@ -1,0 +1,47 @@
+<li id="comment-87601479" itemprop="comment" itemscope="" itemtype="https://schema.org/Comment" class="comment js-comment " data-comment-id="87601479" data-comment-owner-id="5649936" data-comment-score="170">
+        <div class="js-comment-actions comment-actions">
+            <div class="comment-score js-comment-score js-comment-edit-hide">
+                    <span title="number of 'useful comment' votes received" class="supernova">170</span>
+            </div>
+        </div>
+        <div class="comment-text  js-comment-text-and-form">
+            <div class="comment-body js-comment-edit-hide">
+                
+                <span class="comment-copy" itemprop="text">Another observation is that you don't need to sort the array, but you just need to partition it with the value 128. Sorting is n*log(n), whereas partitioning is just linear. Basically it is just one run of the quick sort partitioning step with the pivot chosen to be 128. Unfortunately in C++ there is just nth_element function, which partition by position, not by value.</span>
+                
+                <div class="d-inline-flex ai-center" itemprop="author" itemscope="" itemtype="https://schema.org/Person">
+                    <div class="d-none" itemprop="name">Šimon Hrabec</div>
+–&nbsp;
+                        <a href="/users/imon-hrabec" data-user-id="5649936" title="923 reputation" class="comment-user" itemprop="url">Šimon Hrabec</a>
+                </div>
+                <div class="d-none" itemprop="datePublished">2018-05-11 12:45:08 +00:00</div>
+                <span class="comment-date" dir="ltr">
+                    <span class="v-visible-sr">Commented</span>
+                    <span title="2018-05-11 12:45:08Z, License: CC BY-SA 4.0" class="relativetime-clean">May 11, 2018 at 12:45</span>
+                </span>
+            </div>
+        </div>
+    </li><li id="comment-113534273" itemprop="comment" itemscope="" itemtype="https://schema.org/Comment" class="comment js-comment " data-comment-id="113534273" data-comment-owner-id="58668" data-comment-score="70">
+        <div class="js-comment-actions comment-actions">
+            <div class="comment-score js-comment-score js-comment-edit-hide">
+                    <span title="number of 'useful comment' votes received" class="supernova">70</span>
+            </div>
+        </div>
+        <div class="comment-text  js-comment-text-and-form">
+            <div class="comment-body js-comment-edit-hide">
+                
+                <span class="comment-copy" itemprop="text">@screwnut here's an experiment which would show that partitioning is sufficient: create an unsorted but partitioned array with otherwise random contents. Measure time. Sort it. Measure time again. The two measurements should be basically indistinguishable. (Experiment 2: create a random array. Measure time. Partition it. Measure time again. You should see the same speed-up as sorting. You could roll the two experiments into one.)</span>
+                
+                <div class="d-inline-flex ai-center" itemprop="author" itemscope="" itemtype="https://schema.org/Person">
+                    <div class="d-none" itemprop="name">Jonas Kölker</div>
+–&nbsp;
+                        <a href="/users/jonas-kolker" data-user-id="58668" title="7,829 reputation" class="comment-user" itemprop="url">Jonas Kölker</a>
+                </div>
+                <div class="d-none" itemprop="datePublished">2020-10-05 08:26:16 +00:00</div>
+                <span class="comment-date" dir="ltr">
+                    <span class="v-visible-sr">Commented</span>
+                    <span title="2020-10-05 08:26:16Z, License: CC BY-SA 4.0" class="relativetime-clean">Oct 5, 2020 at 8:26</span>
+                </span>
+            </div>
+        </div>
+    </li>

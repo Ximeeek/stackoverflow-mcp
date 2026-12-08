@@ -1,0 +1,353 @@
+import { load, type CheerioAPI } from 'cheerio';
+import { extractContent, referenceUrl, type CodeBlock, type Reference } from './content.js';
+
+type NodeSet = ReturnType<CheerioAPI>;
+export class SourceParseError extends Error {
+  readonly code = 'PARSE_ERROR';
+  constructor(surface: string) { super(`The source did not contain the expected ${surface} structure.`); this.name = 'SourceParseError'; }
+}
+export interface Author { id: number | null; name: string; url: string | null }
+export interface License { name: string | null; url: string | null; source: 'post' | 'feed' | 'unknown' }
+export interface Pagination { page: number; nextPage: number | null; nextUrl: string | null }
+export interface Post {
+  id: number; kind: 'question' | 'answer'; questionId: number; url: string;
+  title?: string; author: Author | null; score: number | null; accepted: boolean;
+  createdAt: string | null; createdAtRaw: string | null; editedAt: string | null; editedAtRaw: string | null;
+  license: License; content: string; codeBlocks: CodeBlock[]; references: Reference[];
+  comments: Comment[]; commentsComplete: boolean; tags?: string[];
+}
+export interface Comment {
+  id: number; postId: number | null; url: string; author: Author | null;
+  score: number | null; content: string; createdAt: string | null; createdAtRaw: string | null; license: License;
+}
+export interface SearchItem {
+  id: number; kind: 'question' | 'answer'; questionId: number; answerId: number | null;
+  url: string; title: string; excerpt: string; score: number | null; answerCount: number | null;
+  accepted: boolean; views: number | null; tags: string[]; author: Author | null;
+  createdAt: string | null; createdAtRaw: string | null;
+  activityAt: string | null; activityAtRaw: string | null; activityKind: string | null;
+}
+
+const clean = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
+const number = (value: string | undefined): number | null => {
+  if (!value) return null;
+  const m = value.replace(/,/g, '').match(/-?\d+(?:\.\d+)?\s*[kmb]?/i);
+  if (!m) return null;
+  const n = Number.parseFloat(m[0]);
+  const suffix = m[0].trim().at(-1)?.toLowerCase();
+  const mult = suffix === 'k' ? 1e3 : suffix === 'm' ? 1e6 : suffix === 'b' ? 1e9 : 1;
+  return Number.isFinite(n) ? Math.round(n * mult) : null;
+};
+const idFrom = (value: string | undefined) => {
+  const n = Number(value); return Number.isSafeInteger(n) && n > 0 ? n : null;
+};
+const date = (value: string | undefined) => {
+  const raw = value?.trim() || null;
+  if (!raw) return { raw: null, iso: null };
+  const t = raw.split(', License:')[0]!.replace(' ', 'T').replace(/\s+(\+\d\d:\d\d)$/, '$1').replace(/Z\+00:00$/, 'Z');
+  const n = Date.parse(t);
+  return { raw, iso: /(?:Z|[+-]\d\d:\d\d)$/.test(t) && Number.isFinite(n) ? new Date(n).toISOString() : null };
+};
+
+function document(html: string, surface: string): CheerioAPI {
+  const $ = load(html);
+  const title = $('title').first().text();
+  if (/^\s*(?:Just a moment|Attention Required|Human verification|Access Denied)/i.test(title)
+    || $('#challenge-running,#challenge-form,#cf-challenge-running,.g-recaptcha').length) throw new SourceParseError(`${surface} (verification page)`);
+  return $;
+}
+
+function internal(value: string | undefined, base: string): string | null {
+  const u = referenceUrl(value, base);
+  if (!u) return null;
+  const parsed = new URL(u);
+  if (parsed.hostname !== 'stackoverflow.com') return null;
+  parsed.search = ''; parsed.hash = '';
+  return parsed.href;
+}
+
+function canonical($: CheerioAPI, url: string) {
+  return internal($('link[rel="canonical"]').attr('href'), url) ?? url;
+}
+
+function author($: CheerioAPI, root: NodeSet, url: string): Author | null {
+  const a = root.find('.s-user-card--link a[href*="/users/"],a.s-user-card--link[href*="/users/"],.user-details a[href*="/users/"],a.comment-user[href*="/users/"]').last();
+  const name = clean(a.find('[itemprop="name"]').text() || a.text());
+  if (a.length && name) {
+    return { id: idFrom(a.attr('data-user-id')) ?? idFrom(a.attr('href')?.match(/\/users\/(\d+)/)?.[1]), name, url: internal(a.attr('href'), url) };
+  }
+  const fallback = clean(root.find('.user-details,[itemprop="author"] [itemprop="name"],.comment-user').last().text());
+  return fallback ? { id: null, name: fallback, url: null } : null;
+}
+
+function license(root: NodeSet, source: License['source'] = 'post'): License {
+  const text = root.attr('data-se-share-sheet-license-name') ?? root.find('[data-license]').first().attr('data-license') ?? root.attr('data-license')
+    ?? root.find('[title*="License:"]').first().attr('title')?.split('License:')[1]?.trim();
+  const version = text?.match(/CC BY-SA\s+(\d\.\d)/i)?.[1];
+  return { name: text ? clean(text) : null, url: version ? `https://creativecommons.org/licenses/by-sa/${version}/` : null, source: text ? source : 'unknown' };
+}
+
+export function pagination($: CheerioAPI, url: string): Pagination {
+  const u = new URL(url);
+  const page = idFrom(u.searchParams.get('page') ?? undefined) ?? 1;
+  const links = $('.s-pagination a[rel="next"],.pager a[rel="next"],a.s-pagination--item[title*="next"],.pager a[title*="next"]');
+  let nextUrl: string | null = null;
+  for (const el of links.toArray()) {
+    const href = referenceUrl($(el).attr('href'), url);
+    if (href && new URL(href).hostname === 'stackoverflow.com') { nextUrl = href; break; }
+  }
+  if (!nextUrl) {
+    const a = $('.s-pagination a,.pager a').filter((_i, e) => /^next$/i.test(clean($(e).text()))).first();
+    const href = referenceUrl(a.attr('href'), url);
+    if (href && new URL(href).hostname === 'stackoverflow.com') nextUrl = href;
+  }
+  return { page, nextPage: nextUrl ? idFrom(new URL(nextUrl).searchParams.get('page') ?? undefined) : null, nextUrl };
+}
+
+function searchItems($: CheerioAPI, url: string): SearchItem[] {
+  return $('.s-post-summary').toArray().map(el => {
+    const root = $(el);
+    const link = root.find('.s-post-summary--content-title a[href*="/questions/"],h3 a.question-hyperlink,h3 a.answer-hyperlink').first();
+    const href = referenceUrl(link.attr('href'), url);
+    const qid = idFrom(href?.match(/\/questions\/(\d+)/)?.[1]);
+    const pid = idFrom(root.attr('data-post-id')) ?? qid;
+    if (!href || !qid || !pid || new URL(href).hostname !== 'stackoverflow.com') throw new SourceParseError('search result citation');
+    const kind = root.attr('data-post-type-id') === '2' || link.hasClass('answer-hyperlink') ? 'answer' as const : 'question' as const;
+    const scoreEl = root.find('.s-post-summary--stats-item').filter((_i, e) => /votes|score/i.test($(e).text() + ($(e).attr('title') ?? ''))).first();
+    const answerEl = root.find('.s-post-summary--stats-item').filter((_i, e) => /answers?/i.test($(e).text())).first();
+    const viewEl = root.find('.s-post-summary--stats-item').filter((_i, e) => /views/i.test($(e).text())).first();
+    const d = date(root.find('time .relativetime,time[datetime],.user-action-time .relativetime').last().attr('title') ?? root.find('time[datetime]').last().attr('datetime'));
+    const activityKind = clean(root.find('.s-user-card--time,.user-action-time').first().text()).match(/^(asked|answered|modified|edited|active|bumped|updated)/i)?.[1]?.toLowerCase() ?? null;
+    const created = activityKind === 'asked' || activityKind === 'answered';
+    return {
+      id: pid, kind, questionId: qid, answerId: kind === 'answer' ? pid : null,
+      url: `https://stackoverflow.com/${kind === 'answer' ? 'a' : 'q'}/${pid}`,
+      title: clean(link.text()), excerpt: clean(root.find('.s-post-summary--content-excerpt').text()),
+      score: number(scoreEl.attr('title') ?? scoreEl.find('.s-post-summary--stats-item-number').text() ?? scoreEl.text()),
+      answerCount: kind === 'question' ? number(answerEl.find('.s-post-summary--stats-item-number').text() || answerEl.text()) : null,
+      accepted: root.find('.has-accepted-answer,.accepted-answer').length > 0,
+      views: number(viewEl.attr('title') ?? viewEl.find('.s-post-summary--stats-item-number').text() ?? viewEl.text()),
+      tags: root.find('.post-tag').toArray().map(e => clean($(e).text())), author: author($, root, url), createdAt: created ? d.iso : null, createdAtRaw: created ? d.raw : null,
+      activityAt: d.iso, activityAtRaw: d.raw, activityKind,
+    };
+  });
+}
+
+export function parseSearch(html: string, url: string) {
+  const $ = document(html, 'search/list');
+  const items = searchItems($, url);
+  const text = clean($('#mainbar,#mainbar-full,#questions,#search-results').text());
+  const totalMatch = text.match(/([\d,]+)\s+(?:results|questions)\b/i);
+  const total = totalMatch ? number(totalMatch[1]) : null;
+  const emptyConfirmed = !items.length && (/We (?:couldn.t|could not) find|No (?:results|questions|posts)|There are no|0 (?:results|questions)/i.test(text));
+  if (!items.length && !emptyConfirmed) throw new SourceParseError('search/list results');
+  return { items, pagination: pagination($, url), total, totalRaw: totalMatch?.[0] ?? null, emptyConfirmed };
+}
+
+function comments($: CheerioAPI, root: NodeSet, url: string, defaultPostId: number | null): Comment[] {
+  return root.find('li.comment[data-comment-id],li.comment[id^="comment-"],[itemprop="comment"][id^="follow-up-"]').toArray().map(el => {
+    const node = $(el);
+    const id = idFrom(node.attr('data-comment-id') ?? node.attr('id')?.replace(/^(comment-|follow-up-)/, ''));
+    if (!id) throw new SourceParseError('comment identifier');
+    const postId = idFrom(node.closest('[data-answerid]').attr('data-answerid')) ?? idFrom(node.closest('[data-questionid]').attr('data-questionid')) ?? defaultPostId;
+    const d = date(node.find('[itemprop="datePublished"]').first().text() || node.find('.comment-date [title],time[title]').first().attr('title'));
+    return { id, postId, url: `https://stackoverflow.com/posts/comments/${id}`, author: author($, node, url), score: number(node.attr('data-comment-score') ?? (node.find('.comment-score').length ? node.find('.comment-score').text() : node.find('[data-so-test^="vote-button-comment-"] .fs-caption').text())), content: extractContent(node.find('.comment-copy,[itemprop="text"]').first().html() ?? '', url).content, createdAt: d.iso, createdAtRaw: d.raw, license: license(node) };
+  });
+}
+
+function parsePost($: CheerioAPI, root: NodeSet, kind: Post['kind'], questionId: number, url: string): Post {
+  const id = idFrom(root.attr(kind === 'question' ? 'data-questionid' : 'data-answerid')) ?? idFrom(root.attr('id')?.replace(/^(question-|answer-)/, ''));
+  const body = root.find('.js-post-body,.post-text').first();
+  if (!id || !body.length) throw new SourceParseError(`${kind} body`);
+  const ownerCard = root.find('.post-signature.owner,.post-signature').last();
+  const newOwnerCard = root.find('.s-user-card').filter((_i, el) => /(?:asked|answered)/i.test($(el).find('.s-user-card--time').text())).last();
+  const createdRoot = newOwnerCard.length ? newOwnerCard : ownerCard;
+  const editRoot = root.find('.s-user-card,.post-signature').filter((_i, el) => /edited/i.test($(el).find('.s-user-card--time,.user-action-time').text())).first();
+  const created = date(createdRoot.find('.relativetime[title],time[datetime]').last().attr('title') ?? createdRoot.find('time[datetime]').last().attr('datetime'));
+  const edited = date(editRoot.find('.relativetime[title],.relativetime-clean[title],time[datetime]').last().attr('title') ?? editRoot.find('time[datetime]').last().attr('datetime'));
+  const c = comments($, root, url, id);
+  const result: Post = {
+    id, kind, questionId, url: `https://stackoverflow.com/${kind === 'question' ? 'q' : 'a'}/${id}`,
+    author: author($, createdRoot.length ? createdRoot : root, url), score: number(root.find('.js-vote-count,.vote-count-post').first().attr('data-value') ?? root.find('.js-vote-count,.vote-count-post').first().text()),
+    accepted: kind === 'answer' && (root.hasClass('accepted-answer') || root.find('.js-accepted-answer-indicator:not(.d-none)').length > 0),
+    createdAt: created.iso, createdAtRaw: created.raw, editedAt: edited.iso, editedAtRaw: edited.raw,
+    license: license(root), ...extractContent(body.html() ?? '', url), comments: c, commentsComplete: false,
+  };
+  if (kind === 'question') { result.title = clean($('#question-header .question-hyperlink,h1 .question-hyperlink').first().text() || $('h1').first().text()); result.tags = root.find('.post-tag').toArray().map(e => clean($(e).text())); }
+  return result;
+}
+
+function sidebar($: CheerioAPI, url: string, kind: 'related' | 'linked') {
+  const root = kind === 'related' ? $('.sidebar-related,.js-related-questions') : $('.sidebar-linked,.js-linked-questions');
+  return root.find('.question-hyperlink,a[href*="/questions/"]').toArray().map(el => {
+    const node = $(el), href = internal(node.attr('href'), url), id = idFrom(href?.match(/\/questions\/(\d+)/)?.[1]);
+    return id ? { id, title: clean(node.text()), url: `https://stackoverflow.com/q/${id}`, score: number(node.closest('.spacer').find('.answer-votes').first().text()) } : null;
+  }).filter((x): x is NonNullable<typeof x> => x !== null);
+}
+
+export function parseQuestion(html: string, url: string) {
+  const $ = document(html, 'question');
+  const q = $('.question[data-questionid],#question[data-questionid]').first();
+  const questionId = idFrom(q.attr('data-questionid'));
+  if (!questionId) throw new SourceParseError('question identifier');
+  const question = parsePost($, q, 'question', questionId, url);
+  const answers = $('.answer[data-answerid]').toArray().map(el => parsePost($, $(el), 'answer', questionId, url));
+  const reportedAnswerCount = number($('#answers-header h2,.answers-subheader').first().text()) ?? number($('[itemprop="answerCount"]').first().attr('content'));
+  return { question, answers, reportedAnswerCount, pagination: pagination($, url), canonicalUrl: canonical($, url), related: sidebar($, url, 'related'), linked: sidebar($, url, 'linked'), notice: clean($('.question-status,.js-post-notice').first().text()) || null };
+}
+
+export function parseComments(html: string, url: string) {
+  const $ = document(html, 'comments');
+  const postId = idFrom(new URL(url).pathname.match(/\/posts\/(\d+)\/comments/)?.[1]);
+  const items = comments($, $.root(), url, postId);
+  // An empty comments endpoint legitimately returns an empty document. A nonempty
+  // full page or unexpected fragment must not silently become an empty result.
+  if (!items.length && clean($.root().text()) && !$('.comments-list,.js-comments-list').length) throw new SourceParseError('comments fragment');
+  return { postId, items, returnedCount: items.length, complete: false, completenessReason: 'Public endpoint window; deleted or otherwise unavailable comments are not included.' };
+}
+
+export function parseRelated(html: string, url: string, kind: 'related' | 'linked') {
+  const $ = document(html, `${kind} questions`);
+  if ($('.s-post-summary').length) return { kind, items: searchItems($, url), pagination: pagination($, url), complete: false };
+  if ($('.question[data-questionid]').length) return { kind, items: sidebar($, url, kind), pagination: pagination($, url), complete: false };
+  const empty = /no (?:linked|related) questions|0 questions/i.test(clean($('#mainbar').text()));
+  if (!empty) throw new SourceParseError(`${kind} questions`);
+  return { kind, items: [], pagination: pagination($, url), complete: false };
+}
+
+export function parseTags(html: string, url: string) {
+  const $ = document(html, 'tags');
+  const cells = $('.js-tag-cell,.tag-cell');
+  const items = cells.toArray().map(el => {
+    const node = $(el), link = node.find('.post-tag').first(), name = clean(link.text());
+    if (!name) throw new SourceParseError('tag name');
+    const countText = clean(node.find('.fs-caption').text());
+    return { name, url: internal(link.attr('href'), url), excerpt: clean(node.find('.v-truncate4,.excerpt').first().text()), questionCount: number(countText.match(/([\d,]+) questions/)?.[1]), activity: countText || null };
+  });
+  const emptyConfirmed = !items.length && /no tags|0 tags/i.test(clean($('#mainbar,#mainbar-full').text()));
+  if (!items.length && !emptyConfirmed) throw new SourceParseError('tag list');
+  return { items, pagination: pagination($, url), emptyConfirmed };
+}
+
+export function parseTagInfo(html: string, url: string) {
+  const $ = document(html, 'tag wiki');
+  const body = $('#mainbar .js-post-body,#mainbar .s-prose').first();
+  const name = clean($('#mainbar h1').next().find('.post-tag').text() || $('#mainbar .post-tag').first().text()) || decodeURIComponent(new URL(url).pathname.match(/\/tags\/([^/]+)\//)?.[1] ?? '');
+  if (!body.length || !name) throw new SourceParseError('tag wiki');
+  const excerpt = clean(body.find('#wiki-excerpt').text());
+  const relatedTags = $('.related-tags .post-tag,#sidebar .post-tag').toArray().map(e => clean($(e).text()));
+  return { name, url: canonical($, url), excerpt, ...extractContent(body.html() ?? '', url), relatedTags: [...new Set(relatedTags)], license: license(body) };
+}
+
+export function parseSynonyms(html: string, url: string) {
+  const $ = document(html, 'tag synonyms');
+  const table = $('#syn-vote-table,#synonyms-table');
+  if (!table.length) throw new SourceParseError('tag synonyms table');
+  const items = table.find('tr').toArray().map(el => {
+    const node = $(el), tags = node.find('.post-tag');
+    if (!tags.length) return null;
+    return { from: clean(tags.first().text()), to: tags.length > 1 ? clean(tags.last().text()) : decodeURIComponent(new URL(url).pathname.match(/\/tags\/([^/]+)\//)?.[1] ?? ''), score: number(node.find('.vote-count-post,.js-vote-count,.synonym-score').text()), status: clean(node.find('.synonym-status').text()) || null };
+  }).filter((x): x is NonNullable<typeof x> => x !== null);
+  return { items, pagination: pagination($, url), emptyConfirmed: !items.length, complete: false };
+}
+
+export function parseUser(html: string, url: string) {
+  const $ = document(html, 'user profile');
+  const root = $('#mainbar-full.user-show-new,.user-show-new');
+  const header = root.find('[data-user-id]').filter((_i, e) => $(e).hasClass('fs-headline2') || $(e).hasClass('fs-headline1')).first();
+  const id = idFrom(header.attr('data-user-id')) ?? idFrom(new URL(url).pathname.match(/\/users\/(\d+)/)?.[1]);
+  const name = clean(header.text() || root.find('.user-card-name').text());
+  if (!root.length || !id || !name) throw new SourceParseError('user profile identity');
+  const stats: Record<string, number | null> = {};
+  root.find('.s-card').first().find('.flex--item.md\\:fl-auto').each((_i, el) => {
+    const text = clean($(el).text());
+    const key = text.match(/(reputation|reached|answers|questions)$/)?.[1];
+    if (key) stats[key] = number(text);
+  });
+  const about = root.find('.js-about-me-content,#about-me').first();
+  const joined = date(root.find('li').filter((_i, e) => /Member for/.test($(e).text())).first().find('[title]').last().attr('title'));
+  return { id, name, url: canonical($, url), joinedAt: joined.iso, joinedAtRaw: joined.raw, stats, ...extractContent(about.html() ?? '', url), topTags: [...new Set(root.find('.post-tag').toArray().map(e => clean($(e).text())))], activityPreview: searchItems($, url), pagination: pagination($, url) };
+}
+
+export function parseRevisions(html: string, url: string) {
+  const $ = document(html, 'revisions');
+  const postId = idFrom(new URL(url).pathname.match(/\/(?:posts|revisions)\/(\d+)/)?.[1]);
+  const revisions = $('.js-revision,.revision').toArray().map(el => {
+    const node = $(el);
+    const link = node.find('a[href]').filter((_i, e) => /\/revisions\/\d+\/\d+(?:$|[?#])/.test($(e).attr('href') ?? '')).first();
+    const revisionUrl = internal(link.attr('href'), url);
+    const revision = idFrom(revisionUrl?.match(/\/revisions\/\d+\/(\d+)/)?.[1]) ?? number(node.find('[title^="revision "]').first().attr('title'));
+    const guid = node.find('[data-guid]').first().attr('data-guid') ?? node.attr('data-guid') ?? null;
+    const body = node.find('.js-diff-panel[data-type="InlineHtml"] .js-post-body,.js-post-body').first();
+    const d = date(node.find('.relativetime[title]').first().attr('title'));
+    const rendered = extractContent(body.html() ?? '', url);
+    return { revision, guid, url: revisionUrl, author: author($, node.find('.s-user-card,.user-info').first(), url), createdAt: d.iso, createdAtRaw: d.raw, comment: clean(node.find('.js-revision-comment,.revision-comment').first().text()), bodyKind: body.length ? 'diff' as const : 'not_loaded' as const, bodyComplete: false, ...rendered };
+  });
+  if (revisions.length) return { postId, revisions, pagination: pagination($, url), snapshot: null, complete: false };
+  // /revisions/<post>/<revision> is a formatted historical snapshot, not current.
+  const body = $('.js-post-body,.post-text').first();
+  const exact = new URL(url).pathname.match(/^\/revisions\/(\d+)\/(\d+)\/?$/);
+  if (body.length && exact) return { postId, revisions: [], pagination: pagination($, url), snapshot: { revision: Number(exact[2]), url: canonical($, url), bodyKind: 'historical_snapshot' as const, ...extractContent(body.html() ?? '', url) }, complete: false };
+  throw new SourceParseError('revision list or historical snapshot');
+}
+
+export function parseFeed(xml: string, url: string) {
+  let $ = load(xml, { xmlMode: true });
+  if (!$('feed').length) {
+    // Chromium renders XML in a single escaped <pre>; unwrap only this shape.
+    const outer = load(xml);
+    const text = outer('body > pre:only-child').text();
+    if (!/^\s*(?:<\?xml[^>]*>\s*)?<feed\b/.test(text)) throw new SourceParseError('Atom feed');
+    $ = load(text, { xmlMode: true });
+  }
+  const root = $('feed').first();
+  if (!root.length || !$('feed > id').text().includes('stackoverflow.com/feeds')) throw new SourceParseError('Stack Overflow Atom feed');
+  const feedLicenseUrl = referenceUrl(root.children('creativeCommons\\:license').text().trim(), url);
+  const items = root.children('entry').toArray().map(el => {
+    const node = $(el), idUrl = clean(node.children('id').text()), alternate = node.children('link[rel="alternate"]').attr('href');
+    const href = internal(alternate ?? idUrl, url);
+    const questionId = idFrom(href?.match(/\/(?:questions|q)\/(\d+)/)?.[1]);
+    const answerId = idFrom(idUrl.match(/\/(\d+)#\d+$/)?.[1]) ?? idFrom(href?.match(/\/questions\/\d+\/[^/]+\/(\d+)/)?.[1]);
+    const id = answerId ?? questionId;
+    if (!href || !id || !questionId) throw new SourceParseError('feed entry citation');
+    const created = date(node.children('published').text()), updated = date(node.children('updated').text());
+    const authorUrl = internal(node.children('author').children('uri').text(), url);
+    const summary = node.children('summary');
+    const summaryHtml = summary.attr('type') === 'html' ? summary.text() : summary.html() ?? '';
+    return { id, kind: answerId ? 'answer' as const : 'question' as const, questionId, answerId, url: `https://stackoverflow.com/${answerId ? 'a' : 'q'}/${id}`, title: clean(node.children('title').text()), score: number(node.children('re\\:rank').text()), author: { id: idFrom(authorUrl?.match(/\/users\/(\d+)/)?.[1]), name: clean(node.children('author').children('name').text()), url: authorUrl }, tags: node.children('category').toArray().map(c => $(c).attr('term') ?? ''), createdAt: created.iso, createdAtRaw: created.raw, editedAt: updated.iso, editedAtRaw: updated.raw, license: { name: feedLicenseUrl ? 'CC BY-SA (feed declaration)' : null, url: feedLicenseUrl, source: feedLicenseUrl ? 'feed' as const : 'unknown' as const }, bodyKind: 'feed_summary' as const, bodyComplete: false, ...extractContent(summaryHtml, url) };
+  });
+  return { title: clean(root.children('title').text()), subtitle: clean(root.children('subtitle').text()), url, updatedAt: date(root.children('updated').text()).iso, items, complete: false, completenessReason: 'Bounded upstream Atom window. Entry summaries and omitted posts are not a complete discussion.' };
+}
+
+export function parseTimeline(html: string, url: string) {
+  const $ = document(html, 'post timeline');
+  const table = $('table.post-timeline');
+  if (!table.length) throw new SourceParseError('post timeline');
+  const postId = idFrom(new URL(url).pathname.match(/\/posts\/(\d+)\/timeline/)?.[1]);
+  const items = table.find('tbody tr[data-eventtype]').toArray().map(el => {
+    const node = $(el), cells = node.children('td');
+    const d = date(node.find('.creation-date [title]').first().attr('title'));
+    const action = cells.eq(2);
+    const link = action.find('a[href]').first();
+    const licenseText = clean(cells.length >= 6 ? cells.eq(4).text() : '');
+    const version = licenseText.match(/CC BY-SA\s+(\d\.\d)/i)?.[1];
+    return {
+      eventId: node.attr('data-eventid') ?? null, eventType: node.attr('data-eventtype') ?? null,
+      createdAt: d.iso, createdAtRaw: d.raw, action: clean(action.text()),
+      url: internal(link.attr('href'), url), author: author($, cells.eq(3), url),
+      deleted: node.hasClass('deleted-event'), comment: extractContent(node.find('.event-comment').html() ?? '', url).content,
+      license: { name: licenseText || null, url: version ? `https://creativecommons.org/licenses/by-sa/${version}/` : null, source: licenseText ? 'post' as const : 'unknown' as const },
+    };
+  });
+  return { postId, items, pagination: pagination($, url), complete: false, completenessReason: 'Visible public timeline rows only; private/deleted event details and other pages may be unavailable.' };
+}
+
+export function parseRevision(html: string, url: string) {
+  const $ = document(html, 'revision source');
+  const path = new URL(url).pathname;
+  const revisionId = path.match(/^\/revisions\/([0-9a-f-]{36})\/view-source\/?$/i)?.[1];
+  const source = $('body > pre');
+  if (!revisionId || source.length !== 1 || $('body').children().not('pre,script').length
+    || !new RegExp(`Revision ${revisionId}`, 'i').test($('title').text())) throw new SourceParseError('revision source');
+  return { revisionId, url, bodyKind: 'historical_source' as const, format: 'markdown' as const, content: source.text(), bodyComplete: true, author: null, license: { name: null, url: null, source: 'unknown' as const }, attributionNote: 'Fetch the post revision list to associate this UUID with its author, publication date, post and license.' };
+}
