@@ -218,7 +218,9 @@ export function parseQuestion(html: string, url: string) {
   const question = parsePost($, q, 'question', questionId, url);
   const answers = $('.answer[data-answerid]').toArray().map(el => parsePost($, $(el), 'answer', questionId, url));
   const reportedAnswerCount = number($('#answers-header h2,.answers-subheader').first().text()) ?? number($('[itemprop="answerCount"]').first().attr('content'));
-  return { question, answers, reportedAnswerCount, pagination: pagination($, url), canonicalUrl: canonical($, url), related: sidebar($, url, 'related'), linked: sidebar($, url, 'linked'), notice: clean($('.question-status,.js-post-notice').first().text()) || null };
+  return { question, answers, reportedAnswerCount, pagination: pagination($, url), canonicalUrl: canonical($, url), related: sidebar($, url, 'related'), linked: sidebar($, url, 'linked'),
+    sidebarPresence: { related: $('.sidebar-related,.js-related-questions').length > 0, linked: $('.sidebar-linked,.js-linked-questions').length > 0 },
+    notice: clean($('.question-status,.js-post-notice').first().text()) || null };
 }
 
 export function parseComments(html: string, url: string) {

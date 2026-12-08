@@ -187,7 +187,8 @@ export class StackOverflowClient {
       case 'get_related_questions': {
         const { doc, data } = await question(number(input, 'questionId', 0));
         return finish({ questionId: input.questionId, ...itemWindow(data.related, number(input, 'itemOffset', 0), number(input, 'maxItems', 20)),
-          relationship: 'Native related sidebar; not an exhaustive graph.' }, doc);
+          sidebarPresent: data.sidebarPresence.related,
+          relationship: 'Visible native related sidebar only; an absent or empty sidebar does not establish that no related questions exist.' }, doc);
       }
       case 'get_linked_questions': {
         const questionId = number(input, 'questionId', 0);

@@ -87,6 +87,15 @@ test('restricted linked listings retain the API relationship source and native f
   assert.equal(data.items[0].id,42);
 });
 
+test('an omitted related sidebar remains an explicitly incomplete visible window', async t => {
+  const h=harness(()=>response(question()));t.after(()=>h.client.close());
+  const data:any=await h.client.execute('get_related_questions',{questionId:42});
+  assert.deepEqual(data.items,[]);
+  assert.equal(data.sidebarPresent,false);
+  assert.equal(data.coverage.exhaustive,false);
+  assert.match(data.relationship,/does not establish/);
+});
+
 test('plain text fallback does not send an invalid empty tag filter',async t=>{
   const h=fallbackHarness();t.after(()=>h.client.close());
   const data:any=await h.client.execute('search',{query:'javascript arrays'});

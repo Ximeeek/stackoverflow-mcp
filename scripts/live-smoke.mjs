@@ -61,7 +61,7 @@ try {
     await call('get_answer',{answerId,maxContentChars:1500},d=>assert.equal(d.answer.id,answerId));
     await call('read_questions',{questionIds:[11227809,952914],maxContentChars:1000},d=>{assert.equal(d.results.length,2);assert(d.results.every(item=>item.question?.id));});
     await call('get_comment',{postId:11227809,commentId:comment?.id ?? 87601479},d=>assert.equal(d.comment.id,comment?.id ?? 87601479));
-    await call('get_related_questions',{questionId:11227809,maxItems:3},d=>assert(d.items.length>0));
+    await call('get_related_questions',{questionId:11227809,maxItems:3},d=>{assert(Array.isArray(d.items));assert.equal(d.coverage.exhaustive,false);assert.equal(typeof d.sidebarPresent,'boolean');});
     const revisions=await call('get_post_revisions',{postId:11227809,maxItems:3,maxContentChars:1000},d=>assert((d.revisions ?? d.items).length>0));
     const rev=(revisions?.revisions ?? revisions?.items)?.find(item=>item.sourceAvailable);
     const uuid=rev?.guid;
