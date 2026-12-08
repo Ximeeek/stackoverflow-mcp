@@ -1,0 +1,238 @@
+{
+  "startedAt": "2026-12-08T08:14:07.335Z",
+  "node": "v24.18.1",
+  "platform": "win32",
+  "mode": "auto",
+  "full": true,
+  "repeat": 1,
+  "protocol": "stdio",
+  "requestIntervalMs": 6000,
+  "results": [
+    {
+      "tool": "get_related_questions",
+      "args": {
+        "questionId": 11227809,
+        "maxItems": 3
+      },
+      "ok": true,
+      "durationMs": 17677,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/questions/11227809?answertab=score&page=1&pagesize=10",
+        "sourceUrl": "https://stackoverflow.com/questions/11227809/why-is-conditional-processing-of-a-sorted-array-faster-than-of-an-unsorted-array?answertab=score&page=1&pagesize=10",
+        "fetchedAt": "2026-12-08T08:14:24.815Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "transport": "solver_html",
+        "httpStatus": null,
+        "httpStatusSource": "unknown",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {
+        "questionId": 11227809,
+        "returnedItems": 0,
+        "coverage": {
+          "offset": 0,
+          "returned": 0,
+          "availableInDocument": 0,
+          "nextOffset": null,
+          "exhaustive": false
+        }
+      }
+    },
+    {
+      "tool": "get_post_revisions",
+      "args": {
+        "postId": 11227809,
+        "maxItems": 3,
+        "maxContentChars": 1000
+      },
+      "ok": false,
+      "durationMs": 62,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown.",
+        "details": {
+          "retryAfterMs": 60000
+        }
+      }
+    },
+    {
+      "tool": "get_revision",
+      "ok": false,
+      "error": {
+        "code": "NO_REVISION_ID",
+        "message": "History did not expose a revision UUID."
+      }
+    },
+    {
+      "tool": "get_post_timeline",
+      "args": {
+        "postId": 11227809,
+        "maxItems": 3
+      },
+      "ok": false,
+      "durationMs": 1,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown.",
+        "details": {
+          "retryAfterMs": 59998
+        }
+      }
+    },
+    {
+      "tool": "list_tags",
+      "args": {
+        "query": "python",
+        "maxItems": 3
+      },
+      "ok": false,
+      "durationMs": 1,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown.",
+        "details": {
+          "retryAfterMs": 59997
+        }
+      }
+    },
+    {
+      "tool": "get_tag_info",
+      "args": {
+        "tag": "python",
+        "maxContentChars": 2000
+      },
+      "ok": false,
+      "durationMs": 1,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown.",
+        "details": {
+          "retryAfterMs": 59995
+        }
+      }
+    },
+    {
+      "tool": "get_tag_synonyms",
+      "args": {
+        "tag": "python",
+        "maxItems": 3
+      },
+      "ok": false,
+      "durationMs": 1,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown.",
+        "details": {
+          "retryAfterMs": 59994
+        }
+      }
+    },
+    {
+      "tool": "get_user",
+      "args": {
+        "userId": 22656,
+        "maxContentChars": 1000
+      },
+      "ok": false,
+      "durationMs": 1,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown.",
+        "details": {
+          "retryAfterMs": 59993
+        }
+      }
+    },
+    {
+      "tool": "get_user_posts",
+      "args": {
+        "userId": 22656,
+        "kind": "answers",
+        "maxItems": 3
+      },
+      "ok": false,
+      "durationMs": 1,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown.",
+        "details": {
+          "retryAfterMs": 59991
+        }
+      }
+    },
+    {
+      "tool": "get_feed",
+      "args": {
+        "kind": "question",
+        "questionId": 11227809,
+        "maxItems": 3,
+        "maxContentChars": 1000
+      },
+      "ok": false,
+      "durationMs": 1,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown.",
+        "details": {
+          "retryAfterMs": 59990
+        }
+      }
+    },
+    {
+      "tool": "get_feed",
+      "args": {
+        "kind": "tag",
+        "tag": "python",
+        "maxItems": 3,
+        "maxContentChars": 1000
+      },
+      "ok": false,
+      "durationMs": 0,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown.",
+        "details": {
+          "retryAfterMs": 59989
+        }
+      }
+    },
+    {
+      "tool": "extract_references",
+      "args": {
+        "postId": 11227809,
+        "maxItems": 3
+      },
+      "ok": false,
+      "durationMs": 0,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown.",
+        "details": {
+          "retryAfterMs": 59988
+        }
+      }
+    },
+    {
+      "tool": "extract_code",
+      "args": {
+        "postId": 11227809,
+        "maxItems": 3,
+        "maxContentChars": 1000
+      },
+      "ok": false,
+      "durationMs": 0,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown.",
+        "details": {
+          "retryAfterMs": 59987
+        }
+      }
+    }
+  ],
+  "toolCount": 27,
+  "finishedAt": "2026-12-08T08:14:25.408Z",
+  "failures": 12
+}

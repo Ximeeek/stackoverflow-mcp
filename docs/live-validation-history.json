@@ -1,0 +1,121 @@
+{
+  "startedAt": "2026-12-08T07:56:25.975Z",
+  "node": "v24.18.1",
+  "platform": "win32",
+  "mode": "auto",
+  "full": true,
+  "repeat": 1,
+  "protocol": "stdio",
+  "results": [
+    {
+      "tool": "get_post_revisions",
+      "args": {
+        "postId": 11227809,
+        "maxItems": 3,
+        "maxContentChars": 1000
+      },
+      "ok": true,
+      "durationMs": 529,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/posts/11227809/revisions?page=1",
+        "sourceUrl": "https://stackoverflow.com/posts/11227809/revisions?page=1",
+        "fetchedAt": "2026-12-08T07:56:26.740Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "transport": "http",
+        "httpStatus": 200,
+        "httpStatusSource": "observed",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {
+        "returnedItems": 3,
+        "pagination": {
+          "page": 1,
+          "nextPage": 2,
+          "nextUrl": "https://stackoverflow.com/posts/11227809/revisions?page=2"
+        },
+        "coverage": {
+          "offset": 0,
+          "returned": 3,
+          "availableInDocument": 25,
+          "nextOffset": 3,
+          "exhaustive": false,
+          "documentComplete": false,
+          "nativePagination": {
+            "page": 1,
+            "nextPage": 2,
+            "nextUrl": "https://stackoverflow.com/posts/11227809/revisions?page=2"
+          }
+        }
+      }
+    },
+    {
+      "tool": "get_revision",
+      "args": {
+        "revisionId": "6af9c642-2a45-4be0-9349-90c49bec9d72",
+        "maxContentChars": 1000
+      },
+      "ok": true,
+      "durationMs": 636,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/revisions/6af9c642-2a45-4be0-9349-90c49bec9d72/view-source",
+        "sourceUrl": "https://stackoverflow.com/revisions/6af9c642-2a45-4be0-9349-90c49bec9d72/view-source",
+        "fetchedAt": "2026-12-08T07:56:27.430Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "transport": "http",
+        "httpStatus": 200,
+        "httpStatusSource": "observed",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {}
+    },
+    {
+      "tool": "get_tag_synonyms",
+      "args": {
+        "tag": "python",
+        "maxItems": 3
+      },
+      "ok": true,
+      "durationMs": 1046,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/tags/python/synonyms?page=1",
+        "sourceUrl": "https://stackoverflow.com/tags/python/synonyms?page=1",
+        "fetchedAt": "2026-12-08T07:56:28.471Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "transport": "http",
+        "httpStatus": 200,
+        "httpStatusSource": "observed",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {
+        "returnedItems": 0,
+        "pagination": {
+          "page": 1,
+          "nextPage": null,
+          "nextUrl": null
+        },
+        "coverage": {
+          "offset": 0,
+          "returned": 0,
+          "availableInDocument": 0,
+          "nextOffset": null,
+          "exhaustive": false,
+          "documentComplete": true,
+          "nativePagination": {
+            "page": 1,
+            "nextPage": null,
+            "nextUrl": null
+          }
+        }
+      }
+    }
+  ],
+  "toolCount": 27,
+  "finishedAt": "2026-12-08T07:56:28.489Z",
+  "failures": 0
+}

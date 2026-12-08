@@ -1,0 +1,588 @@
+{
+  "startedAt": "2026-12-08T08:05:13.433Z",
+  "node": "v24.18.1",
+  "platform": "win32",
+  "mode": "auto",
+  "full": true,
+  "repeat": 1,
+  "protocol": "stdio",
+  "results": [
+    {
+      "tool": "source_status",
+      "args": {},
+      "ok": true,
+      "durationMs": 5,
+      "source": null,
+      "observed": {}
+    },
+    {
+      "tool": "research_guide",
+      "args": {},
+      "ok": true,
+      "durationMs": 1,
+      "source": null,
+      "observed": {}
+    },
+    {
+      "tool": "stackoverflow_status",
+      "args": {
+        "fresh": true
+      },
+      "ok": true,
+      "durationMs": 330,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/tags",
+        "sourceUrl": "https://stackoverflow.com/tags",
+        "fetchedAt": "2026-12-08T08:05:14.044Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "transport": "http",
+        "httpStatus": 200,
+        "httpStatusSource": "observed",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {}
+    },
+    {
+      "tool": "search",
+      "args": {
+        "query": "[python] list",
+        "maxItems": 3,
+        "fresh": true
+      },
+      "ok": true,
+      "durationMs": 8472,
+      "source": {
+        "sourceType": "stackexchange_api",
+        "requestedUrl": "https://api.stackexchange.com/2.3/search/advanced?site=stackoverflow&filter=default&sort=relevance&order=desc&page=1&pagesize=50&q=list&tagged=python",
+        "sourceUrl": "https://api.stackexchange.com/2.3/search/advanced?site=stackoverflow&filter=default&sort=relevance&order=desc&page=1&pagesize=50&q=list&tagged=python",
+        "fetchedAt": "2026-12-08T08:05:22.540Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "httpStatus": 200,
+        "httpStatusSource": "observed",
+        "untrustedContent": true
+      },
+      "observed": {
+        "returnedItems": 3,
+        "pagination": {
+          "page": 1,
+          "nextPage": 2,
+          "nextUrl": null
+        },
+        "coverage": {
+          "offset": 0,
+          "returned": 3,
+          "availableInDocument": 50,
+          "nextOffset": 3,
+          "exhaustive": false,
+          "documentComplete": false,
+          "nativePagination": {
+            "page": 1,
+            "nextPage": 2,
+            "nextUrl": null
+          }
+        }
+      }
+    },
+    {
+      "tool": "get_question",
+      "args": {
+        "questionId": 11227809,
+        "answerLimit": 2,
+        "maxContentChars": 2000,
+        "fresh": true
+      },
+      "ok": true,
+      "durationMs": 10568,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/questions/11227809?answertab=score&page=1&pagesize=10",
+        "sourceUrl": "https://stackoverflow.com/questions/11227809/why-is-conditional-processing-of-a-sorted-array-faster-than-of-an-unsorted-array?answertab=score&page=1&pagesize=10",
+        "fetchedAt": "2026-12-08T08:05:32.547Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "transport": "solver_html",
+        "httpStatus": null,
+        "httpStatusSource": "unknown",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {
+        "questionId": 11227809,
+        "title": "Why is conditional processing of a sorted array faster than of an unsorted array?",
+        "pagination": {
+          "page": 1,
+          "nextPage": null,
+          "nextUrl": null
+        },
+        "coverage": {
+          "returnedAnswers": 2,
+          "answersInDocument": 25,
+          "reportedAnswerCount": 25,
+          "omittedAnswersInDocument": 23,
+          "nextAnswerOffset": 2,
+          "nextPage": null,
+          "completeDiscussion": false,
+          "comments": "Only visible inline comments; get_comments retrieves the public post comment endpoint.",
+          "recovery": "Use get_answers with the same page and itemOffset, or follow nextPage."
+        }
+      }
+    },
+    {
+      "tool": "get_comments",
+      "args": {
+        "postId": 11227809,
+        "maxItems": 3
+      },
+      "ok": true,
+      "durationMs": 224,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/posts/11227809/comments?includeDeleted=false",
+        "sourceUrl": "https://stackoverflow.com/posts/11227809/comments?includeDeleted=false",
+        "fetchedAt": "2026-12-08T08:05:33.317Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "transport": "http",
+        "httpStatus": 200,
+        "httpStatusSource": "observed",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {
+        "returnedItems": 3,
+        "coverage": {
+          "offset": 0,
+          "returned": 3,
+          "availableInDocument": 14,
+          "nextOffset": 3,
+          "exhaustive": false,
+          "documentComplete": false,
+          "nativePagination": null
+        }
+      }
+    },
+    {
+      "tool": "api_search",
+      "args": {
+        "query": "list",
+        "tagged": [
+          "python"
+        ],
+        "maxItems": 3
+      },
+      "ok": true,
+      "durationMs": 226,
+      "source": {
+        "sourceType": "stackexchange_api",
+        "requestedUrl": "https://api.stackexchange.com/2.3/search/advanced?site=stackoverflow&filter=default&sort=relevance&order=desc&page=1&pagesize=50&q=list&tagged=python",
+        "sourceUrl": "https://api.stackexchange.com/2.3/search/advanced?site=stackoverflow&filter=default&sort=relevance&order=desc&page=1&pagesize=50&q=list&tagged=python",
+        "fetchedAt": "2026-12-08T08:05:33.559Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "httpStatus": 200,
+        "httpStatusSource": "observed",
+        "untrustedContent": true
+      },
+      "observed": {
+        "returnedItems": 3,
+        "pagination": {
+          "page": 1,
+          "nextPage": 2,
+          "nextUrl": null
+        },
+        "coverage": {
+          "offset": 0,
+          "returned": 3,
+          "availableInDocument": 50,
+          "nextOffset": 3,
+          "exhaustive": false,
+          "documentComplete": false,
+          "nativePagination": {
+            "page": 1,
+            "nextPage": 2,
+            "nextUrl": null
+          }
+        }
+      }
+    },
+    {
+      "tool": "prepare_access",
+      "args": {},
+      "ok": true,
+      "durationMs": 4,
+      "source": null,
+      "observed": {}
+    },
+    {
+      "tool": "list_questions",
+      "args": {
+        "tag": "typescript",
+        "maxItems": 3
+      },
+      "ok": true,
+      "durationMs": 17951,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/questions/tagged/typescript?tab=Newest",
+        "sourceUrl": "https://stackoverflow.com/questions/tagged/typescript?tab=Newest",
+        "fetchedAt": "2026-12-08T08:05:51.410Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "transport": "solver_html",
+        "httpStatus": null,
+        "httpStatusSource": "unknown",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {
+        "returnedItems": 3,
+        "pagination": {
+          "page": 1,
+          "nextPage": 2,
+          "nextUrl": "https://stackoverflow.com/questions/tagged/typescript?tab=newest&page=2&pagesize=15"
+        },
+        "coverage": {
+          "offset": 0,
+          "returned": 3,
+          "availableInDocument": 15,
+          "nextOffset": 3,
+          "exhaustive": false,
+          "documentComplete": false,
+          "nativePagination": {
+            "page": 1,
+            "nextPage": 2,
+            "nextUrl": "https://stackoverflow.com/questions/tagged/typescript?tab=newest&page=2&pagesize=15"
+          }
+        }
+      }
+    },
+    {
+      "tool": "get_answers",
+      "args": {
+        "questionId": 11227809,
+        "maxItems": 2
+      },
+      "ok": true,
+      "durationMs": 342,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/questions/11227809?answertab=score&page=1&pagesize=10",
+        "sourceUrl": "https://stackoverflow.com/questions/11227809/why-is-conditional-processing-of-a-sorted-array-faster-than-of-an-unsorted-array?answertab=score&page=1&pagesize=10",
+        "fetchedAt": "2026-12-08T08:05:32.547Z",
+        "cacheHit": true,
+        "cacheAgeMs": 18968,
+        "transport": "solver_html",
+        "httpStatus": null,
+        "httpStatusSource": "unknown",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {
+        "questionId": 11227809,
+        "returnedItems": 2,
+        "pagination": {
+          "page": 1,
+          "nextPage": null,
+          "nextUrl": null
+        },
+        "coverage": {
+          "offset": 0,
+          "returned": 2,
+          "availableInDocument": 25,
+          "nextOffset": 2,
+          "exhaustive": false
+        }
+      }
+    },
+    {
+      "tool": "get_answer",
+      "args": {
+        "answerId": 11227902,
+        "maxContentChars": 1500
+      },
+      "ok": true,
+      "durationMs": 15992,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/a/11227902",
+        "sourceUrl": "https://stackoverflow.com/questions/11227809/why-is-conditional-processing-of-a-sorted-array-faster-than-of-an-unsorted-array/11227902",
+        "fetchedAt": "2026-12-08T08:06:07.468Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "transport": "solver_html",
+        "httpStatus": null,
+        "httpStatusSource": "unknown",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {
+        "questionId": 11227809,
+        "answerId": 11227902,
+        "title": "Why is conditional processing of a sorted array faster than of an unsorted array?"
+      }
+    },
+    {
+      "tool": "read_questions",
+      "args": {
+        "questionIds": [
+          11227809,
+          952914
+        ],
+        "maxContentChars": 1000
+      },
+      "ok": true,
+      "durationMs": 8796,
+      "source": null,
+      "observed": {
+        "coverage": {
+          "requested": 2,
+          "attempted": 2,
+          "unvisitedQuestionIds": [],
+          "atomicSnapshot": false
+        }
+      }
+    },
+    {
+      "tool": "get_comment",
+      "args": {
+        "postId": 11227809,
+        "commentId": 87601479
+      },
+      "ok": true,
+      "durationMs": 18,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/posts/11227809/comments?includeDeleted=false",
+        "sourceUrl": "https://stackoverflow.com/posts/11227809/comments?includeDeleted=false",
+        "fetchedAt": "2026-12-08T08:05:33.317Z",
+        "cacheHit": true,
+        "cacheAgeMs": 43332,
+        "transport": "http",
+        "httpStatus": 200,
+        "httpStatusSource": "observed",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {}
+    },
+    {
+      "tool": "get_related_questions",
+      "args": {
+        "questionId": 11227809,
+        "maxItems": 3
+      },
+      "ok": true,
+      "durationMs": 339,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/questions/11227809?answertab=score&page=1&pagesize=10",
+        "sourceUrl": "https://stackoverflow.com/questions/11227809/why-is-conditional-processing-of-a-sorted-array-faster-than-of-an-unsorted-array?answertab=score&page=1&pagesize=10",
+        "fetchedAt": "2026-12-08T08:05:32.547Z",
+        "cacheHit": true,
+        "cacheAgeMs": 44120,
+        "transport": "solver_html",
+        "httpStatus": null,
+        "httpStatusSource": "unknown",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {
+        "questionId": 11227809,
+        "returnedItems": 3,
+        "coverage": {
+          "offset": 0,
+          "returned": 3,
+          "availableInDocument": 20,
+          "nextOffset": 3,
+          "exhaustive": false
+        }
+      }
+    },
+    {
+      "tool": "get_linked_questions",
+      "args": {
+        "questionId": 11227809,
+        "maxItems": 3
+      },
+      "ok": false,
+      "durationMs": 120004,
+      "error": {
+        "code": "TIMEOUT",
+        "message": "The network operation exceeded its deadline."
+      }
+    },
+    {
+      "tool": "get_post_revisions",
+      "args": {
+        "postId": 11227809,
+        "maxItems": 3,
+        "maxContentChars": 1000
+      },
+      "ok": false,
+      "durationMs": 76,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown."
+      }
+    },
+    {
+      "tool": "get_revision",
+      "ok": false,
+      "error": {
+        "code": "NO_REVISION_ID",
+        "message": "History did not expose a revision UUID."
+      }
+    },
+    {
+      "tool": "get_post_timeline",
+      "args": {
+        "postId": 11227809,
+        "maxItems": 3
+      },
+      "ok": false,
+      "durationMs": 1,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown."
+      }
+    },
+    {
+      "tool": "list_tags",
+      "args": {
+        "query": "python",
+        "maxItems": 3
+      },
+      "ok": false,
+      "durationMs": 1,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown."
+      }
+    },
+    {
+      "tool": "get_tag_info",
+      "args": {
+        "tag": "python",
+        "maxContentChars": 2000
+      },
+      "ok": false,
+      "durationMs": 1,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown."
+      }
+    },
+    {
+      "tool": "get_tag_synonyms",
+      "args": {
+        "tag": "python",
+        "maxItems": 3
+      },
+      "ok": false,
+      "durationMs": 1,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown."
+      }
+    },
+    {
+      "tool": "get_user",
+      "args": {
+        "userId": 22656,
+        "maxContentChars": 1000
+      },
+      "ok": false,
+      "durationMs": 2,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown."
+      }
+    },
+    {
+      "tool": "get_user_posts",
+      "args": {
+        "userId": 22656,
+        "kind": "answers",
+        "maxItems": 3
+      },
+      "ok": false,
+      "durationMs": 2,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown."
+      }
+    },
+    {
+      "tool": "get_feed",
+      "args": {
+        "kind": "question",
+        "questionId": 11227809,
+        "maxItems": 3,
+        "maxContentChars": 1000
+      },
+      "ok": false,
+      "durationMs": 4,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown."
+      }
+    },
+    {
+      "tool": "get_feed",
+      "args": {
+        "kind": "tag",
+        "tag": "python",
+        "maxItems": 3,
+        "maxContentChars": 1000
+      },
+      "ok": false,
+      "durationMs": 1,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown."
+      }
+    },
+    {
+      "tool": "extract_references",
+      "args": {
+        "postId": 11227809,
+        "maxItems": 3
+      },
+      "ok": false,
+      "durationMs": 1,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown."
+      }
+    },
+    {
+      "tool": "extract_code",
+      "args": {
+        "postId": 11227809,
+        "maxItems": 3,
+        "maxContentChars": 1000
+      },
+      "ok": false,
+      "durationMs": 0,
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Stack Overflow requested a read cooldown."
+      }
+    },
+    {
+      "tool": "clear_cache",
+      "args": {},
+      "ok": true,
+      "durationMs": 0,
+      "source": null,
+      "observed": {}
+    },
+    {
+      "tool": "source_status",
+      "args": {},
+      "ok": true,
+      "durationMs": 1,
+      "source": null,
+      "observed": {}
+    }
+  ],
+  "toolCount": 27,
+  "finishedAt": "2026-12-08T08:08:17.141Z",
+  "failures": 13
+}
