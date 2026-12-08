@@ -144,7 +144,7 @@ export class HtmlTransport {
         if (!response.ok) throw new AppError('UPSTREAM_ERROR', 'Stack Overflow returned an unsuccessful response.', { httpStatus: response.status });
         const type = response.headers.get('content-type') || '';
         if (!/^(?:text\/html|application\/(?:atom\+xml|rss\+xml|xml|xhtml\+xml)|text\/xml)\b/i.test(type) && !(sourceUrl.includes('/view-source') && /^text\/plain\b/i.test(type))) throw new AppError('UNEXPECTED_CONTENT', 'Stack Overflow did not return a supported public document.');
-        if (!body.trim()) throw new AppError('EMPTY_RESPONSE', 'Stack Overflow returned an empty document.');
+        if (!body.trim() && !/^\/posts\/\d+\/comments\/?$/.test(new URL(sourceUrl).pathname)) throw new AppError('EMPTY_RESPONSE', 'Stack Overflow returned an empty document.');
         return { html: body, requestedUrl: entry.url, sourceUrl, fetchedAt: new Date().toISOString(), cacheHit: false, cacheAgeMs: 0, transport: 'http', httpStatus: response.status, httpStatusSource: 'observed' };
       }
       throw new AppError('UNSAFE_REDIRECT', 'Stack Overflow exceeded the supported redirect count.');
@@ -215,7 +215,7 @@ export class HtmlTransport {
   }
   private rateLimit(header?: string | null): AppError {
     const seconds = header && /^\d+$/.test(header) ? Number(header) * 1000 : header ? Date.parse(header) - Date.now() : 60_000;
-    const retryAfterMs = Math.min(300_000, Math.max(1000, Number.isFinite(seconds) ? seconds : 60_000));
+    const retryAfterMs = Math.max(1000, Number.isFinite(seconds) ? Math.min(Number.MAX_SAFE_INTEGER-Date.now(),seconds) : 60_000);
     this.cooldownUntil = Math.max(this.cooldownUntil, Date.now() + retryAfterMs);
     return new AppError('RATE_LIMITED', 'Stack Overflow requested a read cooldown.', { retryAfterMs });
   }

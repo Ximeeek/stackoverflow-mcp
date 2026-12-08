@@ -10,6 +10,23 @@ const challenge = '<html><title>Just a moment...</title><div id="challenge-runni
 const manager = () => ({ prepareAccess: async () => ({ ready: true }), status: () => ({ ready: true }), close: async () => {} });
 const fakeFetch = (callback: (url: string, init?: RequestInit) => Promise<Response> | Response) => ((input: any, init?: RequestInit) => Promise.resolve(callback(String(input), init))) as typeof fetch;
 
+test('a successful blank comment fragment remains a valid empty public window',async()=>{
+  const transport=new HtmlTransport(config(),{manager:manager(),fetch:fakeFetch(()=>doc(''))});
+  const result=await transport.get('https://stackoverflow.com/posts/42/comments');
+  assert.equal(result.html,'');assert.equal(result.httpStatus,200);
+  await assert.rejects(transport.get('https://stackoverflow.com/search?q=empty'),{code:'EMPTY_RESPONSE'});
+  await transport.close();
+});
+
+test('Retry-After beyond five minutes never resumes earlier than requested',async()=>{
+  const transport=new HtmlTransport(config(),{manager:manager(),fetch:fakeFetch(()=>doc('rate limit',429,{'retry-after':'3600'}))});
+  await assert.rejects(transport.get('https://stackoverflow.com/questions/42'),error=>{
+    assert.equal((error as any).code,'RATE_LIMITED');assert((error as any).details.retryAfterMs>=3_599_000);return true;
+  });
+  assert(transport.status().cooldownRemainingMs>3_590_000);
+  await transport.close();
+});
+
 test('HTTP source attribution survives caching and fresh forces a new read', async () => {
   let calls = 0;
   const transport = new HtmlTransport(config(), { manager: manager(), fetch: fakeFetch(() => { calls++; return doc(); }) });
