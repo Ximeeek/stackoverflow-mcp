@@ -11,12 +11,16 @@ is:question, is:answer, user:22656, score:10, answers:0, hasaccepted:yes,
 created:2024-01-01..2025-01-01, title:exception, code:async. Operators and results
 are controlled by the upstream site. Use a separate query to test alternatives.
 Native search may return answers as well as questions; preserve kind and ID.
-If native search requires the site's CAPTCHA, simple text/tag queries can use
+If native search requires the site's CAPTCHA or native access stalls, simple text/tag queries can use
 an explicitly labeled official API question-discovery fallback. api_search
 provides supported filters directly. API discovery is question-only, has quota
 and backoff, and is not equivalent to native full-text/answer search. Unsupported
 native operators never silently become a broader API query. After verification
-fails, native search is paused for five minutes; fresh does not override that.
+or other native access fails, native search is paused for five minutes; fresh does not override that.
+Native search and listing attempts have a 45-second deadline within the total
+operation budget. list_questions may also use a labeled API discovery fallback;
+its unanswered filter then means no accepted answer, which differs from native
+unanswered listings. Preserve the reported method and filter limitations.
 
 Read the original question, accepted answer and other relevant answers. A high
 score or accepted marker is community state, not verification. Check language,

@@ -4,6 +4,7 @@ import { createConfig, type Config } from '../src/config.js';
 import { HtmlTransport } from '../src/transport.js';
 import { StackOverflowClient } from '../src/service.js';
 import { DiscoveryClient } from '../src/discovery.js';
+import { AppError } from '../src/errors.js';
 
 const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const codeText = 'fetch("https://never-fetch.invalid/private");\n  // untrusted source snippet\n'.repeat(4);
@@ -17,10 +18,10 @@ const comments = `<ul class="comments-list">${[701, 702].map(id => `<li class="c
 const feed = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><id>https://stackoverflow.com/feeds</id><title>Recent questions</title><updated>2025-01-02T03:04:05Z</updated><entry><id>https://stackoverflow.com/q/42</id><title>Native question</title><link rel="alternate" href="https://stackoverflow.com/questions/42/native-question"/><author><name>Ada</name><uri>https://stackoverflow.com/users/7/ada</uri></author><published>2025-01-02T03:04:05Z</published><updated>2025-01-02T03:04:05Z</updated><summary type="html">&lt;p&gt;Bounded feed evidence.&lt;/p&gt;</summary></entry></feed>`;
 const response = (html: string, status = 200, type = 'text/html') => new Response(html, { status, headers: { 'content-type': type } });
 
-function fallbackHarness() {
+function fallbackHarness(nativeError?: AppError) {
   const config=createConfig({STACKOVERFLOW_TRANSPORT:'http',STACKOVERFLOW_REQUEST_INTERVAL_MS:'0'});
   let nativeCalls=0,apiCalls=0;
-  const transport=new HtmlTransport(config,{fetch:(async()=>{nativeCalls++;return response('<html><head><title>Just a moment...</title></head><body>verification</body></html>',403);}) as typeof fetch});
+  const transport=new HtmlTransport(config,{fetch:(async()=>{nativeCalls++;if(nativeError)throw nativeError;return response('<html><head><title>Just a moment...</title></head><body>verification</body></html>',403);}) as typeof fetch});
   const discovery=new DiscoveryClient(config,(async()=>{apiCalls++;return new Response(JSON.stringify({items:[{
     question_id:42,title:'List &amp; index',link:'https://stackoverflow.com/questions/42/list',score:7,answer_count:2,
     creation_date:1700000000,last_activity_date:1700000000,tags:['python'],owner:{user_id:7,display_name:'Ada',link:'https://stackoverflow.com/users/7/ada'}
@@ -44,6 +45,46 @@ test('explicit API discovery never needs a native HTML request',async t=>{
   const data:any=await h.client.execute('api_search',{query:'list',tagged:['python']});
   assert.equal(data.method,'official_api_discovery');assert.equal(data.source.sourceType,'stackexchange_api');
   assert.deepEqual(h.counts(),{nativeCalls:0,apiCalls:1});
+});
+
+test('restricted native listings retain an explicitly different API listing method',async t=>{
+  const h=fallbackHarness();t.after(()=>h.client.close());
+  const data:any=await h.client.execute('list_questions',{tag:'python',unanswered:true});
+  assert.equal(data.method,'official_api_listing_fallback');assert.equal(data.source.sourceType,'stackexchange_api');
+  assert.equal(data.nativeSemanticsEquivalent,false);assert.match(data.unansweredMeaning,/ACCEPTED/);
+});
+
+test('stalled search and failed helper setup retain usable labeled discovery',async t=>{
+  for (const code of ['TIMEOUT', 'OPERATION_TIMEOUT', 'SOLVER_INSTALL_FAILED', 'SOLVER_START_TIMEOUT']) {
+    const h=fallbackHarness(new AppError(code,'Native access failed.'));
+    t.after(()=>h.client.close());
+    const search:any=await h.client.execute('search',{query:'[python] list'});
+    assert.equal(search.method,'official_api_discovery_fallback');
+    assert.equal(search.nativeSearchFailure.code,code);
+    const listing:any=await h.client.execute('list_questions',{tag:'python'});
+    assert.equal(listing.method,'official_api_listing_fallback');
+    assert.equal(listing.nativeListingFailure.code,code);
+  }
+});
+
+test('cancelled discovery calls never start native or API traffic',async t=>{
+  const h=fallbackHarness();t.after(()=>h.client.close());
+  const controller=new AbortController();controller.abort();
+  for (const tool of ['search','list_questions','get_linked_questions']) {
+    await assert.rejects(h.client.execute(tool,{query:'python'},controller.signal),{code:'CANCELLED'});
+  }
+  assert.deepEqual(h.counts(),{nativeCalls:0,apiCalls:0});
+});
+
+test('restricted linked listings retain the API relationship source and native failure', async t => {
+  const h=fallbackHarness(new AppError('TIMEOUT','Native listing stalled.'));
+  t.after(()=>h.client.close());
+  const data:any=await h.client.execute('get_linked_questions',{questionId:42,maxItems:1});
+  assert.equal(data.method,'official_api_linked_fallback');
+  assert.equal(data.nativeSemanticsEquivalent,false);
+  assert.equal(data.nativeListingFailure.code,'TIMEOUT');
+  assert.equal(new URL(data.source.requestedUrl).pathname,'/2.3/questions/42/linked');
+  assert.equal(data.items[0].id,42);
 });
 
 test('plain text fallback does not send an invalid empty tag filter',async t=>{

@@ -205,7 +205,18 @@ export class DiscoveryClient {
   }
 
   async search(input: DiscoveryInput = {}, signal?: AbortSignal): Promise<DiscoveryResult> {
-    const request = buildURL(input);
+    return this.enqueue(buildURL(input), signal);
+  }
+
+  async linked(questionId: number, page = 1, pageSize = 50, signal?: AbortSignal): Promise<DiscoveryResult> {
+    if (!positive(questionId)) invalid('questionId must be a positive safe integer.');
+    const request = buildURL({ sort: 'votes', page, pageSize });
+    const target = new URL(request.url);
+    target.pathname = `/2.3/questions/${questionId}/linked`;
+    return this.enqueue({ url: target.href, page: request.page }, signal);
+  }
+
+  private async enqueue(request: { url: string; page: number }, signal?: AbortSignal): Promise<DiscoveryResult> {
     if (this.closed) throw new AppError('TRANSPORT_CLOSED', 'The supplementary discovery client has closed.');
     if (signal?.aborted) throw abortError(signal);
     this.checkAdmission();
@@ -281,7 +292,9 @@ export class DiscoveryClient {
         source: { sourceType: 'stackexchange_api', requestedUrl: entry.url, sourceUrl: entry.url, fetchedAt: new Date().toISOString(), cacheHit: false, cacheAgeMs: 0, httpStatus: response.status, httpStatusSource: 'observed', untrustedContent: true },
         limitations: [
           'Supplementary official API discovery, not native HTML search. Results contain question summaries only; no question bodies, answers or comments are substituted.',
-          'API query semantics differ from native Stack Overflow search syntax. Use tagged/title/accepted/answers/date filters explicitly; arbitrary native operators are not translated by this client.',
+          new URL(entry.url).pathname.endsWith('/linked')
+            ? 'Linked questions come from the official API relationship endpoint; native sidebar/listing equivalence is not established.'
+            : 'API query semantics differ from native Stack Overflow search syntax. Use tagged/title/accepted/answers/date filters explicitly; arbitrary native operators are not translated by this client.',
           'Keyless API quotas, backoff and upstream result limits apply. hasMore and nextPage describe this response, not exhaustive corpus coverage.',
           'An accepted answer is reported only when accepted_answer_id exists; is_answered alone does not establish acceptance. Read original posts through the HTML tools.',
           'Date filters are UTC seconds; a YYYY-MM-DD boundary means midnight UTC. minScore is supported only with sort=votes.'

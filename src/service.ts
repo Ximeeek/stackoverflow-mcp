@@ -14,6 +14,11 @@ const number = (input: Input, key: string, fallback: number) => typeof input[key
 const text = (input: Input, key: string, fallback = '') => typeof input[key] === 'string' ? input[key] as string : fallback;
 const array = (value: unknown): Data[] => Array.isArray(value) ? value.map(record) : [];
 const ROOT = 'https://stackoverflow.com';
+const DISCOVERY_FALLBACK_ERRORS = new Set([
+  'CHALLENGE_REQUIRED', 'CHALLENGE_UNRESOLVED', 'RATE_LIMITED', 'NATIVE_SEARCH_COOLDOWN',
+  'SOLVER_UNAVAILABLE', 'SOLVER_FAILED', 'SOLVER_INSTALL_FAILED', 'SOLVER_START_FAILED',
+  'SOLVER_START_TIMEOUT', 'ACCESS_DENIED', 'TIMEOUT', 'OPERATION_TIMEOUT', 'NETWORK_ERROR',
+]);
 function url(path: string, query: Record<string, string | number | undefined> = {}) {
   const target = new URL(path, ROOT);
   for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== '') target.searchParams.set(key, String(value));
@@ -81,12 +86,13 @@ export class StackOverflowClient {
       case 'search': {
         try {
           if (this.nativeSearchRestrictedUntil > Date.now()) throw new AppError('NATIVE_SEARCH_COOLDOWN', 'Native search recently required upstream verification.');
-          const doc = await get(url('/search', { q: text(input, 'query'),
+          const doc = await this.transport.get(url('/search', { q: text(input, 'query'),
             tab: text(input, 'sort', 'Relevance') === 'Relevance' ? undefined : text(input, 'sort'),
-            page: number(input, 'page', 1) === 1 ? undefined : number(input, 'page', 1) }));
+            page: number(input, 'page', 1) === 1 ? undefined : number(input, 'page', 1) }),
+          { fresh, signal: operationSignal, timeoutMs: Math.min(45_000, this.config.operationTimeoutMs) });
           return finish({ ...listResult(parser.parseSearch(doc.html, doc.sourceUrl), input), method: 'native_html_search' }, doc);
         } catch (error) {
-          if (!(error instanceof AppError) || !['CHALLENGE_REQUIRED', 'CHALLENGE_UNRESOLVED', 'RATE_LIMITED','NATIVE_SEARCH_COOLDOWN','SOLVER_UNAVAILABLE','SOLVER_FAILED','SOLVER_INSTALL_FAILED','SOLVER_START_FAILED','ACCESS_DENIED'].includes(error.code)) throw error;
+          if (operationSignal.aborted || !(error instanceof AppError) || !DISCOVERY_FALLBACK_ERRORS.has(error.code)) throw error;
           if (error.code !== 'NATIVE_SEARCH_COOLDOWN') this.nativeSearchRestrictedUntil = Date.now()+300_000;
           const query = text(input, 'query');
           const translated = translateDiscoveryQuery(query);
@@ -111,11 +117,20 @@ export class StackOverflowClient {
       case 'list_questions': {
         const tag = text(input, 'tag');
         const tab = input.unanswered === true ? 'Unanswered' : text(input, 'sort', 'Newest');
-        const doc = await get(url(tag ? `/questions/tagged/${encodeURIComponent(tag)}` : '/questions', {
-          tab, page: number(input, 'page', 1) === 1 ? undefined : number(input, 'page', 1) }));
-        return finish({ ...listResult(parser.parseSearch(doc.html, doc.sourceUrl), input),
-          filters: { tag: tag || null, tab },
-          unansweredMeaning: input.unanswered === true ? 'Native unanswered tab: no accepted or positively scored answer; some questions can have answers.' : null }, doc);
+        try {
+          const doc = await this.transport.get(url(tag ? `/questions/tagged/${encodeURIComponent(tag)}` : '/questions', {
+            tab, page: number(input, 'page', 1) === 1 ? undefined : number(input, 'page', 1) }),{fresh,signal:operationSignal,timeoutMs:Math.min(45_000,this.config.operationTimeoutMs)});
+          return finish({ ...listResult(parser.parseSearch(doc.html, doc.sourceUrl), input),method:'native_html_listing',
+            filters: { tag: tag || null, tab },
+            unansweredMeaning: input.unanswered === true ? 'Native unanswered tab: no accepted or positively scored answer; some questions can have answers.' : null }, doc);
+        } catch(error) {
+          if (operationSignal.aborted || !(error instanceof AppError) || !DISCOVERY_FALLBACK_ERRORS.has(error.code)) throw error;
+          const data=await this.discovery.search({tagged:tag?[tag]:undefined,sort:tab==='Votes'?'votes':tab==='Active'?'activity':'creation',
+            page:number(input,'page',1),pageSize:50,accepted:input.unanswered===true?false:undefined},operationSignal);
+          return {...record(boundedEvidence(listResult(data,input),maximum)),method:'official_api_listing_fallback',nativeListingFailure:{code:error.code},
+            requestedFilters:{tag:tag||null,tab},nativeSemanticsEquivalent:false,
+            unansweredMeaning:input.unanswered===true?'Fallback API filter means no ACCEPTED answer; this differs from the native unanswered tab.':null};
+        }
       }
       case 'get_question': {
         const { doc, data } = await question(number(input, 'questionId', 0), number(input, 'page', 1));
@@ -175,8 +190,20 @@ export class StackOverflowClient {
           relationship: 'Native related sidebar; not an exhaustive graph.' }, doc);
       }
       case 'get_linked_questions': {
-        const doc = await get(url(`/questions/linked/${number(input, 'questionId', 0)}`, { page: number(input, 'page', 1), sort: 'votes' }));
-        return finish(listResult(parser.parseRelated(doc.html, doc.sourceUrl, 'linked'), input), doc);
+        const questionId = number(input, 'questionId', 0);
+        const page = number(input, 'page', 1);
+        try {
+          const doc = await this.transport.get(url(`/questions/linked/${questionId}`, { page, sort: 'votes' }),
+            { fresh, signal: operationSignal, timeoutMs: Math.min(45_000, this.config.operationTimeoutMs) });
+          return finish({ ...listResult(parser.parseRelated(doc.html, doc.sourceUrl, 'linked'), input), method: 'native_html_linked' }, doc);
+        } catch (error) {
+          if (operationSignal.aborted || !(error instanceof AppError) || !DISCOVERY_FALLBACK_ERRORS.has(error.code)) throw error;
+          const data = await this.discovery.linked(questionId, page, 50, operationSignal);
+          return { ...record(boundedEvidence(listResult(data, input), maximum)), questionId,
+            method: 'official_api_linked_fallback', nativeListingFailure: { code: error.code },
+            relationship: 'Official API linked-question discovery; native listing equivalence is not established.',
+            nativeSemanticsEquivalent: false };
+        }
       }
       case 'get_post_revisions': {
         const doc = await get(url(`/posts/${number(input, 'postId', 0)}/revisions`, { page: number(input, 'page', 1) }));

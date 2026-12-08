@@ -62,6 +62,31 @@ test('explicit filters map to API semantics, UTC boundaries, and a score min onl
   assert.equal(result.pagination.nextPage, null); assert.equal(called, 1);
 });
 
+test('linked discovery uses a fixed relationship endpoint with bounded native identities', async t => {
+  let calls = 0;
+  const client = new DiscoveryClient(config(), fake(url => {
+    calls++;
+    assert.equal(url.origin + url.pathname, 'https://api.stackexchange.com/2.3/questions/42/linked');
+    assert.equal(url.searchParams.get('site'), 'stackoverflow');
+    assert.equal(url.searchParams.get('page'), '2');
+    assert.equal(url.searchParams.get('pagesize'), '3');
+    assert.equal(url.searchParams.get('sort'), 'votes');
+    return Response.json(envelope());
+  }));
+  t.after(() => client.close());
+  for (const id of [0, -1, 1.5, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+    await assert.rejects(client.linked(id), { code: 'INVALID_INPUT' });
+  }
+  await assert.rejects(client.linked(42, 0), { code: 'INVALID_INPUT' });
+  assert.equal(calls, 0);
+  const data = await client.linked(42, 2, 3);
+  assert.equal(data.source.sourceType, 'stackexchange_api');
+  assert.equal(data.items[0].id, 42);
+  assert.match(data.limitations.join(' '), /relationship endpoint/);
+  assert.equal(data.pagination.nextPage, 3);
+  assert.equal(calls, 1);
+});
+
 test('invalid filters and ambiguous dates fail before making any request', async t => {
   let calls = 0;
   const client = new DiscoveryClient(config(), fake(() => { calls++; return Response.json(envelope()); }));
