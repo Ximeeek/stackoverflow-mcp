@@ -60,7 +60,7 @@ export class HtmlTransport {
     return this.manager.prepareAccess(signal);
   }
 
-  async get(input: string, options: { fresh?: boolean; signal?: AbortSignal } = {}): Promise<HtmlDocument> {
+  async get(input: string, options: { fresh?: boolean; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<HtmlDocument> {
     const url = safeURL(input);
     if (this.closed) throw new AppError('TRANSPORT_CLOSED', 'The HTML transport has closed.');
     if (options.signal?.aborted) throw abortError(options.signal);
@@ -71,11 +71,13 @@ export class HtmlTransport {
     }
     if (cached && Date.now() - cached.storedAt >= this.config.cacheTtlMs) { this.cache.delete(url); this.cacheBytes -= cached.bytes; }
     if (this.waiting.length + Number(!!this.active) >= 32) throw new AppError('CLIENT_BUSY', 'The HTML read queue is full. Retry after pending reads finish.');
+    const budget=Math.min(this.config.operationTimeoutMs,options.timeoutMs ?? this.config.operationTimeoutMs);
+    if(!Number.isFinite(budget) || budget<1) throw new AppError('INVALID_INPUT','A read deadline must be a positive number.');
     return new Promise((resolve, reject) => {
-      const entry: Entry = { url, controller: new AbortController(), caller: options.signal, deadline: Date.now() + this.config.operationTimeoutMs, settled: false, resolve, reject };
+      const entry: Entry = { url, controller: new AbortController(), caller: options.signal, deadline: Date.now() + budget, settled: false, resolve, reject };
       entry.abort = () => this.interrupt(entry, options.signal ? abortError(options.signal) : new AppError('CANCELLED', 'The operation was cancelled.'));
       entry.caller?.addEventListener('abort', entry.abort, { once: true });
-      entry.timer = setTimeout(() => this.interrupt(entry, new AppError('OPERATION_TIMEOUT', 'The complete HTML read exceeded its deadline, including queue wait.')), this.config.operationTimeoutMs);
+      entry.timer = setTimeout(() => this.interrupt(entry, new AppError('OPERATION_TIMEOUT', 'The complete HTML read exceeded its deadline, including queue wait.')), budget);
       this.waiting.push(entry); this.pump();
     });
   }
@@ -158,10 +160,10 @@ export class HtmlTransport {
   }
 
   private async solver(entry: Entry): Promise<HtmlDocument> {
-    const signal = entry.controller.signal;
-    await this.manager.prepareAccess(signal);
-    if (signal.aborted) throw abortError(signal);
+    await this.manager.prepareAccess(entry.controller.signal);
+    if (entry.controller.signal.aborted) throw abortError(entry.controller.signal);
     const remaining = Math.max(1, Math.min(120_000, entry.deadline - Date.now() - 1000));
+    const signal = AbortSignal.any([entry.controller.signal,AbortSignal.timeout(remaining+1000)]);
     try {
       this.solverRequests++;
       const response = await abortable(this.fetchImpl(this.config.solverURL, {

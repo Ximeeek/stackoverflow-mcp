@@ -27,6 +27,18 @@ test('Retry-After beyond five minutes never resumes earlier than requested',asyn
   await transport.close();
 });
 
+test('a per-read native budget bounds a helper that never answers',async()=>{
+  let aborted=false;
+  const transport=new HtmlTransport({...config(),transport:'solver'},{manager:manager(),fetch:fakeFetch((_url,init)=>{
+    init?.signal?.addEventListener('abort',()=>{aborted=true;},{once:true});
+    return new Promise(()=>{});
+  })});
+  const started=Date.now();
+  await assert.rejects(transport.get('https://stackoverflow.com/questions/42',{timeoutMs:30}),{code:'OPERATION_TIMEOUT'});
+  assert(Date.now()-started<1000);assert.equal(aborted,true);
+  await transport.close();
+});
+
 test('HTTP source attribution survives caching and fresh forces a new read', async () => {
   let calls = 0;
   const transport = new HtmlTransport(config(), { manager: manager(), fetch: fakeFetch(() => { calls++; return doc(); }) });
