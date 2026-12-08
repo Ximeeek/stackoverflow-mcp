@@ -12,12 +12,14 @@ export interface Pagination { page: number; nextPage: number | null; nextUrl: st
 export interface Post {
   id: number; kind: 'question' | 'answer'; questionId: number; url: string;
   title?: string; author: Author | null; score: number | null; accepted: boolean;
+  scoreRaw: string | null; scoreApproximate: boolean;
   createdAt: string | null; createdAtRaw: string | null; editedAt: string | null; editedAtRaw: string | null;
   license: License; content: string; codeBlocks: CodeBlock[]; references: Reference[];
   comments: Comment[]; commentsComplete: boolean; tags?: string[];
 }
 export interface Comment {
   id: number; postId: number | null; url: string; author: Author | null;
+  parentCommentId: number | null;
   score: number | null; content: string; createdAt: string | null; createdAtRaw: string | null; license: License;
 }
 export interface SearchItem {
@@ -26,6 +28,8 @@ export interface SearchItem {
   accepted: boolean; views: number | null; tags: string[]; author: Author | null;
   createdAt: string | null; createdAtRaw: string | null;
   activityAt: string | null; activityAtRaw: string | null; activityKind: string | null;
+  authorRole: 'post_author' | 'activity_actor' | 'unknown'; scoreRaw: string | null; scoreApproximate: boolean;
+  viewsRaw: string | null; viewsApproximate: boolean; answerCountRaw: string | null; answerCountApproximate: boolean;
 }
 
 const clean = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
@@ -41,6 +45,7 @@ const number = (value: string | undefined): number | null => {
 const idFrom = (value: string | undefined) => {
   const n = Number(value); return Number.isSafeInteger(n) && n > 0 ? n : null;
 };
+const approximate = (value: string | undefined) => !!value && /\d(?:\.\d+)?\s*[kmb]\b|~|\b(?:about|approximately|estimated)\b/i.test(value);
 const date = (value: string | undefined) => {
   const raw = value?.trim() || null;
   if (!raw) return { raw: null, iso: null };
@@ -51,9 +56,13 @@ const date = (value: string | undefined) => {
 
 function document(html: string, surface: string): CheerioAPI {
   const $ = load(html);
-  const title = $('title').first().text();
-  if (/^\s*(?:Just a moment|Attention Required|Human verification|Access Denied)/i.test(title)
-    || $('#challenge-running,#challenge-form,#cf-challenge-running,.g-recaptcha').length) throw new SourceParseError(`${surface} (verification page)`);
+  const title = $('head > title').first().text();
+  // Source examples may discuss Cloudflare or contain its rendered form names.
+  // A code/body example is not the site's access interstitial.
+  const challengeNode = $('#challenge-running,#challenge-form,#cf-challenge-running,.g-recaptcha')
+    .filter((_i, el) => !$(el).closest('.js-post-body,.post-text,pre,code').length).length;
+  if (/^\s*(?:Just a moment(?:\.{3}|…)?|Attention Required!?\s*(?:\|\s*Cloudflare)?|Human verification|Access Denied)\s*$/i.test(title)
+    || challengeNode) throw new SourceParseError(`${surface} (verification page)`);
   return $;
 }
 
@@ -76,7 +85,9 @@ function author($: CheerioAPI, root: NodeSet, url: string): Author | null {
   if (a.length && name) {
     return { id: idFrom(a.attr('data-user-id')) ?? idFrom(a.attr('href')?.match(/\/users\/(\d+)/)?.[1]), name, url: internal(a.attr('href'), url) };
   }
-  const fallback = clean(root.find('.user-details,[itemprop="author"] [itemprop="name"],.comment-user').last().text());
+  const fallbackNode = root.find('.user-details,[itemprop="author"] [itemprop="name"],.comment-user').last().clone();
+  fallbackNode.find('.-flair,.reputation-score,.badgecount,.v-visible-sr,.s-user-card--awards').remove();
+  const fallback = clean(fallbackNode.attr('content') ?? fallbackNode.text());
   return fallback ? { id: null, name: fallback, url: null } : null;
 }
 
@@ -116,6 +127,9 @@ function searchItems($: CheerioAPI, url: string): SearchItem[] {
     const scoreEl = root.find('.s-post-summary--stats-item').filter((_i, e) => /votes|score/i.test($(e).text() + ($(e).attr('title') ?? ''))).first();
     const answerEl = root.find('.s-post-summary--stats-item').filter((_i, e) => /answers?/i.test($(e).text())).first();
     const viewEl = root.find('.s-post-summary--stats-item').filter((_i, e) => /views/i.test($(e).text())).first();
+    const scoreRaw = clean(scoreEl.attr('title') || scoreEl.find('.s-post-summary--stats-item-number').text() || scoreEl.text()) || null;
+    const answerCountRaw = kind === 'question' ? clean(answerEl.find('.s-post-summary--stats-item-number').text() || answerEl.text()) || null : null;
+    const viewsRaw = clean(viewEl.attr('title') || viewEl.find('.s-post-summary--stats-item-number').text() || viewEl.text()) || null;
     const d = date(root.find('time .relativetime,time[datetime],.user-action-time .relativetime').last().attr('title') ?? root.find('time[datetime]').last().attr('datetime'));
     const activityKind = clean(root.find('.s-user-card--time,.user-action-time').first().text()).match(/^(asked|answered|modified|edited|active|bumped|updated)/i)?.[1]?.toLowerCase() ?? null;
     const created = activityKind === 'asked' || activityKind === 'answered';
@@ -123,12 +137,12 @@ function searchItems($: CheerioAPI, url: string): SearchItem[] {
       id: pid, kind, questionId: qid, answerId: kind === 'answer' ? pid : null,
       url: `https://stackoverflow.com/${kind === 'answer' ? 'a' : 'q'}/${pid}`,
       title: clean(link.text()), excerpt: clean(root.find('.s-post-summary--content-excerpt').text()),
-      score: number(scoreEl.attr('title') ?? scoreEl.find('.s-post-summary--stats-item-number').text() ?? scoreEl.text()),
-      answerCount: kind === 'question' ? number(answerEl.find('.s-post-summary--stats-item-number').text() || answerEl.text()) : null,
+      score: number(scoreRaw ?? undefined), scoreRaw, scoreApproximate: approximate(scoreRaw ?? undefined),
+      answerCount: number(answerCountRaw ?? undefined), answerCountRaw, answerCountApproximate: approximate(answerCountRaw ?? undefined),
       accepted: root.find('.has-accepted-answer,.accepted-answer').length > 0,
-      views: number(viewEl.attr('title') ?? viewEl.find('.s-post-summary--stats-item-number').text() ?? viewEl.text()),
+      views: number(viewsRaw ?? undefined), viewsRaw, viewsApproximate: approximate(viewsRaw ?? undefined),
       tags: root.find('.post-tag').toArray().map(e => clean($(e).text())), author: author($, root, url), createdAt: created ? d.iso : null, createdAtRaw: created ? d.raw : null,
-      activityAt: d.iso, activityAtRaw: d.raw, activityKind,
+      activityAt: d.iso, activityAtRaw: d.raw, activityKind, authorRole: created ? 'post_author' : activityKind ? 'activity_actor' : 'unknown',
     };
   });
 }
@@ -136,22 +150,32 @@ function searchItems($: CheerioAPI, url: string): SearchItem[] {
 export function parseSearch(html: string, url: string) {
   const $ = document(html, 'search/list');
   const items = searchItems($, url);
-  const text = clean($('#mainbar,#mainbar-full,#questions,#search-results').text());
-  const totalMatch = text.match(/([\d,]+)\s+(?:results|questions)\b/i);
+  const listing = $('#mainbar,#mainbar-full,#questions,#search-results').clone();
+  listing.find('.s-post-summary,.s-card,.js-about-me-content,#about-me,#sidebar,.s-pagination,.pager,h1,script,style').remove();
+  const text = clean(listing.text());
+  const count = listing.find('div,span,h2').addBack().filter((_i, el) => /^(?:~\s*)?[\d,]+\s+(?:results|questions)$/i.test(clean($(el).text()))).last();
+  const totalMatch = clean(count.text()).match(/([\d,]+)\s+(?:results|questions)/i);
   const total = totalMatch ? number(totalMatch[1]) : null;
-  const emptyConfirmed = !items.length && (/We (?:couldn.t|could not) find|No (?:results|questions|posts)|There are no|0 (?:results|questions)/i.test(text));
+  const userListing = new URL(url).pathname.startsWith('/users/');
+  const userEmptyPanel = listing.find('#user-tab-answers,#user-tab-questions,.s-empty-state,.js-empty-state').text();
+  const userZeroCount = listing.find('.fs-body3,.fs-title,h2').filter((_i, el) => /^0 (?:answers|questions)$/i.test(clean($(el).text()))).length > 0;
+  const emptyConfirmed = !items.length && (userListing
+    ? userZeroCount || /This user (?:has not|hasn.t) (?:asked|answered) any questions|No (?:answers|questions|posts)|0 (?:answers|questions)/i.test(clean(userEmptyPanel))
+    : /We (?:couldn.t|could not) find|No (?:results|questions|posts)(?:\s|[.!]|$)|There are no (?:results|questions|posts)|0 (?:results|questions)/i.test(text));
   if (!items.length && !emptyConfirmed) throw new SourceParseError('search/list results');
-  return { items, pagination: pagination($, url), total, totalRaw: totalMatch?.[0] ?? null, emptyConfirmed };
+  return { items, pagination: pagination($, url), total, totalRaw: clean(count.text()) || null, totalApproximate: approximate(count.text()), emptyConfirmed };
 }
 
 function comments($: CheerioAPI, root: NodeSet, url: string, defaultPostId: number | null): Comment[] {
   return root.find('li.comment[data-comment-id],li.comment[id^="comment-"],[itemprop="comment"][id^="follow-up-"]').toArray().map(el => {
     const node = $(el);
+    const own = node.clone(); own.find('[itemprop="comment"]').remove();
     const id = idFrom(node.attr('data-comment-id') ?? node.attr('id')?.replace(/^(comment-|follow-up-)/, ''));
     if (!id) throw new SourceParseError('comment identifier');
     const postId = idFrom(node.closest('[data-answerid]').attr('data-answerid')) ?? idFrom(node.closest('[data-questionid]').attr('data-questionid')) ?? defaultPostId;
-    const d = date(node.find('[itemprop="datePublished"]').first().text() || node.find('.comment-date [title],time[title]').first().attr('title'));
-    return { id, postId, url: `https://stackoverflow.com/posts/comments/${id}`, author: author($, node, url), score: number(node.attr('data-comment-score') ?? (node.find('.comment-score').length ? node.find('.comment-score').text() : node.find('[data-so-test^="vote-button-comment-"] .fs-caption').text())), content: extractContent(node.find('.comment-copy,[itemprop="text"]').first().html() ?? '', url).content, createdAt: d.iso, createdAtRaw: d.raw, license: license(node) };
+    const parentCommentId = idFrom(node.parents('[itemprop="comment"]').first().attr('data-comment-id') ?? node.parents('[itemprop="comment"]').first().attr('id')?.replace(/^(comment-|follow-up-)/, ''));
+    const d = date(own.find('[itemprop="datePublished"]').first().text() || own.find('.comment-date [title],time[title]').first().attr('title'));
+    return { id, postId, parentCommentId, url: `https://stackoverflow.com/posts/comments/${id}`, author: author($, own, url), score: number(node.attr('data-comment-score') ?? (own.find('.comment-score').length ? own.find('.comment-score').text() : own.find('[data-so-test^="vote-button-comment-"] .fs-caption').text())), content: extractContent(own.find('.comment-copy,[itemprop="text"]').first().html() ?? '', url).content, createdAt: d.iso, createdAtRaw: d.raw, license: license(own) };
   });
 }
 
@@ -159,16 +183,17 @@ function parsePost($: CheerioAPI, root: NodeSet, kind: Post['kind'], questionId:
   const id = idFrom(root.attr(kind === 'question' ? 'data-questionid' : 'data-answerid')) ?? idFrom(root.attr('id')?.replace(/^(question-|answer-)/, ''));
   const body = root.find('.js-post-body,.post-text').first();
   if (!id || !body.length) throw new SourceParseError(`${kind} body`);
-  const ownerCard = root.find('.post-signature.owner,.post-signature').last();
-  const newOwnerCard = root.find('.s-user-card').filter((_i, el) => /(?:asked|answered)/i.test($(el).find('.s-user-card--time').text())).last();
-  const createdRoot = newOwnerCard.length ? newOwnerCard : ownerCard;
+  const ownerCard = root.find('.post-signature.owner').first();
+  const creationCard = root.find('.s-user-card,.post-signature').filter((_i, el) => /(?:asked|answered)/i.test($(el).find('.s-user-card--time,.user-action-time').text())).last();
+  const createdRoot = creationCard.length ? creationCard : ownerCard.length ? ownerCard : root.find('.post-signature').last();
   const editRoot = root.find('.s-user-card,.post-signature').filter((_i, el) => /edited/i.test($(el).find('.s-user-card--time,.user-action-time').text())).first();
   const created = date(createdRoot.find('.relativetime[title],time[datetime]').last().attr('title') ?? createdRoot.find('time[datetime]').last().attr('datetime'));
   const edited = date(editRoot.find('.relativetime[title],.relativetime-clean[title],time[datetime]').last().attr('title') ?? editRoot.find('time[datetime]').last().attr('datetime'));
   const c = comments($, root, url, id);
+  const scoreRaw = clean(root.find('.js-vote-count,.vote-count-post').first().attr('data-value') || root.attr('data-score') || root.find('.js-vote-count,.vote-count-post').first().text()) || null;
   const result: Post = {
     id, kind, questionId, url: `https://stackoverflow.com/${kind === 'question' ? 'q' : 'a'}/${id}`,
-    author: author($, createdRoot.length ? createdRoot : root, url), score: number(root.find('.js-vote-count,.vote-count-post').first().attr('data-value') ?? root.find('.js-vote-count,.vote-count-post').first().text()),
+    author: author($, createdRoot.length ? createdRoot : root, url), score: number(scoreRaw ?? undefined), scoreRaw, scoreApproximate: approximate(scoreRaw ?? undefined),
     accepted: kind === 'answer' && (root.hasClass('accepted-answer') || root.find('.js-accepted-answer-indicator:not(.d-none)').length > 0),
     createdAt: created.iso, createdAtRaw: created.raw, editedAt: edited.iso, editedAtRaw: edited.raw,
     license: license(root), ...extractContent(body.html() ?? '', url), comments: c, commentsComplete: false,
@@ -202,7 +227,7 @@ export function parseComments(html: string, url: string) {
   const items = comments($, $.root(), url, postId);
   // An empty comments endpoint legitimately returns an empty document. A nonempty
   // full page or unexpected fragment must not silently become an empty result.
-  if (!items.length && clean($.root().text()) && !$('.comments-list,.js-comments-list').length) throw new SourceParseError('comments fragment');
+  if (!items.length && html.trim() && !$('.comments-list,.js-comments-list').length) throw new SourceParseError('comments fragment');
   return { postId, items, returnedCount: items.length, complete: false, completenessReason: 'Public endpoint window; deleted or otherwise unavailable comments are not included.' };
 }
 
@@ -259,14 +284,16 @@ export function parseUser(html: string, url: string) {
   const name = clean(header.text() || root.find('.user-card-name').text());
   if (!root.length || !id || !name) throw new SourceParseError('user profile identity');
   const stats: Record<string, number | null> = {};
+  const statsRaw: Record<string, string> = {};
+  const statsApproximate: Record<string, boolean> = {};
   root.find('.s-card').first().find('.flex--item.md\\:fl-auto').each((_i, el) => {
     const text = clean($(el).text());
     const key = text.match(/(reputation|reached|answers|questions)$/)?.[1];
-    if (key) stats[key] = number(text);
+    if (key) { stats[key] = number(text); statsRaw[key] = text; statsApproximate[key] = key === 'reached' || approximate(text); }
   });
   const about = root.find('.js-about-me-content,#about-me').first();
   const joined = date(root.find('li').filter((_i, e) => /Member for/.test($(e).text())).first().find('[title]').last().attr('title'));
-  return { id, name, url: canonical($, url), joinedAt: joined.iso, joinedAtRaw: joined.raw, stats, ...extractContent(about.html() ?? '', url), topTags: [...new Set(root.find('.post-tag').toArray().map(e => clean($(e).text())))], activityPreview: searchItems($, url), pagination: pagination($, url) };
+  return { id, name, url: canonical($, url), joinedAt: joined.iso, joinedAtRaw: joined.raw, stats, statsRaw, statsApproximate, ...extractContent(about.html() ?? '', url), topTags: [...new Set(root.find('.post-tag').toArray().map(e => clean($(e).text())))], activityPreview: searchItems($, url), pagination: pagination($, url) };
 }
 
 export function parseRevisions(html: string, url: string) {
@@ -314,7 +341,7 @@ export function parseFeed(xml: string, url: string) {
     const authorUrl = internal(node.children('author').children('uri').text(), url);
     const summary = node.children('summary');
     const summaryHtml = summary.attr('type') === 'html' ? summary.text() : summary.html() ?? '';
-    return { id, kind: answerId ? 'answer' as const : 'question' as const, questionId, answerId, url: `https://stackoverflow.com/${answerId ? 'a' : 'q'}/${id}`, title: clean(node.children('title').text()), score: number(node.children('re\\:rank').text()), author: { id: idFrom(authorUrl?.match(/\/users\/(\d+)/)?.[1]), name: clean(node.children('author').children('name').text()), url: authorUrl }, tags: node.children('category').toArray().map(c => $(c).attr('term') ?? ''), createdAt: created.iso, createdAtRaw: created.raw, editedAt: updated.iso, editedAtRaw: updated.raw, license: { name: feedLicenseUrl ? 'CC BY-SA (feed declaration)' : null, url: feedLicenseUrl, source: feedLicenseUrl ? 'feed' as const : 'unknown' as const }, bodyKind: 'feed_summary' as const, bodyComplete: false, ...extractContent(summaryHtml, url) };
+    return { id, kind: answerId ? 'answer' as const : 'question' as const, questionId, answerId, url: `https://stackoverflow.com/${answerId ? 'a' : 'q'}/${id}`, title: clean(node.children('title').text()), score: number(node.children('re\\:rank').text()), author: { id: idFrom(authorUrl?.match(/\/users\/(\d+)/)?.[1]), name: clean(node.children('author').children('name').text()), url: authorUrl }, tags: node.children('category').toArray().map(c => $(c).attr('term') ?? ''), createdAt: created.iso, createdAtRaw: created.raw, updatedAt: updated.iso, updatedAtRaw: updated.raw, license: { name: feedLicenseUrl ? 'CC BY-SA (feed declaration)' : null, url: feedLicenseUrl, source: feedLicenseUrl ? 'feed' as const : 'unknown' as const }, bodyKind: 'feed_summary' as const, bodyComplete: false, ...extractContent(summaryHtml, url) };
   });
   return { title: clean(root.children('title').text()), subtitle: clean(root.children('subtitle').text()), url, updatedAt: date(root.children('updated').text()).iso, items, complete: false, completenessReason: 'Bounded upstream Atom window. Entry summaries and omitted posts are not a complete discussion.' };
 }

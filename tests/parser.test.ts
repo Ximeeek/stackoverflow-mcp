@@ -47,6 +47,17 @@ test('legacy and modern comments retain source IDs, scores and UTC dates', () =>
   assert.equal(endpoint.complete, false);
   assert.equal(parseComments('', 'https://stackoverflow.com/posts/1/comments').items.length, 0);
   assert.throws(() => parseComments('<h1>Sign in</h1>', 'https://stackoverflow.com/posts/1/comments'), SourceParseError);
+  assert.throws(() => parseComments('<html><body></body></html>', 'https://stackoverflow.com/posts/1/comments'), SourceParseError);
+});
+
+test('nested visible follow-ups keep their own author and explicit structural parent', () => {
+  const html = '<div itemprop="comment" id="follow-up-10"><a class="comment-user" data-user-id="3" href="/users/3/parent">Parent Author</a><div itemprop="text">Parent text</div><time itemprop="datePublished">2026-01-01T00:00:00Z</time><div itemprop="comment" id="follow-up-11"><a class="comment-user" data-user-id="4" href="/users/4/reply">Reply Author</a><div itemprop="text">Reply text</div><time itemprop="datePublished">2026-01-02T00:00:00Z</time></div></div>';
+  const parsed = parseComments(html, 'https://stackoverflow.com/posts/2/comments');
+  assert.equal(parsed.items[0]?.author?.name, 'Parent Author');
+  assert.equal(parsed.items[0]?.content, 'Parent text');
+  assert.equal(parsed.items[0]?.parentCommentId, null);
+  assert.equal(parsed.items[1]?.author?.name, 'Reply Author');
+  assert.equal(parsed.items[1]?.parentCommentId, 10);
 });
 
 test('code extraction keeps whitespace and entities; markdown fences cannot end inside source code', () => {
@@ -98,6 +109,44 @@ test('native empty results differ from arbitrary shells and verification pages',
   }
 });
 
+test('source examples and question titles mentioning challenge pages are not interstitials', () => {
+  const html = fixture('question.html').replace('<title>Stack Overflow fixture</title>', '<title>Just a moment... - Stack Overflow</title>')
+    .replace('<div class="s-prose js-post-body"', '<div class="s-prose js-post-body"');
+  assert.equal(parseQuestion(html, questionUrl).question.id, 11227809);
+  const $ = load(html);
+  $('.question .js-post-body').append('<div id="challenge-form">A rendered example</div><pre><code>&lt;title&gt;Just a moment...&lt;/title&gt;</code></pre>');
+  const parsed = parseQuestion($.html(), questionUrl);
+  assert.match(parsed.question.content, /rendered example/);
+  assert.match(parsed.question.content, /<title>Just a moment/);
+});
+
+test('post ownership follows asked/answered signatures even when an editor card comes later', () => {
+  const $ = load(fixture('question.html'));
+  const answer = $('.answer').first();
+  const cards = answer.children('.post-signature');
+  answer.append(cards.first());
+  const parsed = parseQuestion($.html(), questionUrl);
+  assert.equal(parsed.answers[0]?.author?.name, 'Mysticial');
+  assert.equal(parsed.answers[0]?.createdAt, '2012-06-27T13:56:42.000Z');
+  assert.equal(parsed.answers[0]?.editedAt, '2024-03-04T17:37:13.000Z');
+});
+
+test('listing totals and empty states do not come from source excerpts or profile statistics', () => {
+  const base = `<div id="mainbar"><div class="s-post-summary" data-post-id="10" data-post-type-id="1"><h3 class="s-post-summary--content-title"><a href="/questions/10/example">100 results</a></h3><div class="s-post-summary--content-excerpt">No results and 900 questions</div><div class="s-post-summary--stats-item">1.2k votes</div><div class="s-post-summary--stats-item" title="1,234,567 views">1.2m views</div></div></div>`;
+  const parsed = parseSearch(base, 'https://stackoverflow.com/search?q=example');
+  assert.equal(parsed.total, null);
+  assert.equal(parsed.emptyConfirmed, false);
+  assert.equal(parsed.items[0]?.score, 1200);
+  assert.equal(parsed.items[0]?.scoreApproximate, true);
+  assert.equal(parsed.items[0]?.views, 1234567);
+  assert.equal(parsed.items[0]?.viewsApproximate, false);
+  assert.equal(parsed.items[0]?.authorRole, 'unknown');
+  assert.throws(() => parseSearch('<div id="mainbar-full" class="user-show-new"><div class="s-card">0 questions 900 answers</div><div class="js-about-me-content">No results</div></div>', 'https://stackoverflow.com/users/1?tab=questions'), SourceParseError);
+  const emptyUser = parseSearch('<div id="mainbar-full"><div id="user-tab-answers"><div class="fs-body3">0 answers</div><div class="s-empty-state">This user has not answered any questions</div></div></div>', 'https://stackoverflow.com/users/1?tab=answers');
+  assert.equal(emptyUser.emptyConfirmed, true);
+  assert.throws(() => parseSearch('<div id="mainbar-full">No posts</div>', 'https://stackoverflow.com/users/1?tab=answers'), SourceParseError);
+});
+
 test('tags and wiki retain distinct tag names, counts, excerpt, links and native pagination', () => {
   const tags = parseTags(fixture('tags.html'), 'https://stackoverflow.com/tags');
   assert.equal(tags.items[0]?.name, 'javascript');
@@ -117,6 +166,8 @@ test('slug-only user canonical URL preserves numeric public identity and omits u
   assert.equal(parsed.name, 'Jon Skeet');
   assert.equal(parsed.url, 'https://stackoverflow.com/users/jon-skeet');
   assert.ok(parsed.stats.reputation! > 1000000);
+  assert.equal(parsed.statsApproximate.reputation, false);
+  assert.equal(parsed.statsApproximate.reached, true);
   assert.match(parsed.content, /C# in Depth/);
   assert.equal(parsed.activityPreview.length, 0);
 });
@@ -159,6 +210,8 @@ test('Atom parsing decodes nested HTML exactly once and records bounded summary 
   assert.equal(parsed.items[1]?.questionId, 11227809);
   assert.equal(parsed.items[1]?.author.name, 'Daniel Fischer');
   assert.equal(parsed.items[1]?.bodyComplete, false);
+  assert.equal(parsed.items[1]?.updatedAt, '2016-08-05T07:53:10.000Z');
+  assert.equal('editedAt' in parsed.items[1]!, false);
   assert.equal(parsed.complete, false);
   assert.match(parsed.subtitle, /most recent 30/);
   const $ = load('<pre></pre>');
