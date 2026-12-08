@@ -21,6 +21,8 @@ Native search and listing attempts have a 45-second deadline within the total
 operation budget. list_questions may also use a labeled API discovery fallback;
 its unanswered filter then means no accepted answer, which differs from native
 unanswered listings. Preserve the reported method and filter limitations.
+get_linked_questions can fall back to official API linked-question discovery
+after the same native deadline; its relationship source is labeled explicitly.
 
 Read the original question, accepted answer and other relevant answers. A high
 score or accepted marker is community state, not verification. Check language,

@@ -7,9 +7,11 @@ logs into an account, executes snippets, fetches linked external sites, or
 silently replaces original-content HTML with Stack Exchange API data. Native
 search CAPTCHA was observed even in a warmed browser session. An explicit,
 question-only official API discovery tool supplements native search. Automatic
-fallback is limited to supported text/tag queries and labels its different
-semantics, source, quotas and backoff. Other native operators remain explicit
-upstream-access failures. Native tag/user browsing remains an HTML alternative.
+search fallback is limited to supported text/tag queries and labels its different
+semantics, source, quotas and backoff. Question listings and linked-question
+discovery can also use labeled API fallbacks after restricted or stalled native
+reads. Other native operators remain explicit upstream-access failures. Public
+user browsing and original post/comment/history reads remain HTML.
 
 ## Agent workflow and useful surfaces
 
