@@ -305,10 +305,11 @@ export function parseRevisions(html: string, url: string) {
     const revisionUrl = internal(link.attr('href'), url);
     const revision = idFrom(revisionUrl?.match(/\/revisions\/\d+\/(\d+)/)?.[1]) ?? number(node.find('[title^="revision "]').first().attr('title'));
     const guid = node.find('[data-guid]').first().attr('data-guid') ?? node.attr('data-guid') ?? null;
+    const sourceUrl = internal(node.find('a[href*="/view-source"]').first().attr('href'),url);
     const body = node.find('.js-diff-panel[data-type="InlineHtml"] .js-post-body,.js-post-body').first();
     const d = date(node.find('.relativetime[title]').first().attr('title'));
     const rendered = extractContent(body.html() ?? '', url);
-    return { revision, guid, url: revisionUrl, author: author($, node.find('.s-user-card,.user-info').first(), url), createdAt: d.iso, createdAtRaw: d.raw, comment: clean(node.find('.js-revision-comment,.revision-comment').first().text()), bodyKind: body.length ? 'diff' as const : 'not_loaded' as const, bodyComplete: false, ...rendered };
+    return { revision, guid, url: revisionUrl, sourceUrl, sourceAvailable:!!sourceUrl, author: author($, node.find('.s-user-card,.user-info').first(), url), createdAt: d.iso, createdAtRaw: d.raw, comment: clean(node.find('.js-revision-comment,.revision-comment').first().text()), bodyKind: body.length ? 'diff' as const : 'not_loaded' as const, bodyComplete: false, ...rendered };
   });
   if (revisions.length) return { postId, revisions, pagination: pagination($, url), snapshot: null, complete: false };
   // /revisions/<post>/<revision> is a formatted historical snapshot, not current.

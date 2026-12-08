@@ -176,6 +176,10 @@ test('revision lists preserve additions/removals and never present diffs as full
   const parsed = parseRevisions(fixture('revisions.html'), 'https://stackoverflow.com/posts/11227902/revisions');
   assert.equal(parsed.revisions[0]?.revision, 56);
   assert.equal(parsed.revisions[0]?.guid, 'c05edb0d-195a-4c66-9bb2-b60372f07489');
+  assert.equal(parsed.revisions[0]?.sourceAvailable,true);
+  assert.equal(parsed.revisions[0]?.sourceUrl,'https://stackoverflow.com/revisions/c05edb0d-195a-4c66-9bb2-b60372f07489/view-source');
+  const withoutSource=load(fixture('revisions.html'));withoutSource('a[href*="view-source"]').remove();
+  assert.equal(parseRevisions(withoutSource.html(),'https://stackoverflow.com/posts/11227902/revisions').revisions[0]?.sourceAvailable,false);
   assert.equal(parsed.revisions[0]?.bodyKind, 'diff');
   assert.equal(parsed.revisions[0]?.bodyComplete, false);
   assert.match(parsed.revisions[0]!.content, /\[ADDED:/);
