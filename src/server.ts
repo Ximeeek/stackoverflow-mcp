@@ -5,7 +5,8 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { StackOverflowClient } from './service.js';
 import { errorPayload } from './errors.js';
-import { RESEARCH_GUIDE, SERVER_INSTRUCTIONS } from './research.js';
+import { RESEARCH_GUIDE } from './research.js';
+import { SERVER_INSTRUCTIONS } from './instructions.js';
 
 const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const page = z.number().int().min(1).max(10_000).default(1);
@@ -101,7 +102,7 @@ export function createServer(client = new StackOverflowClient()) {
   tool('clear_cache', 'Clear this process\'s in-memory source cache. Does not delete persistent files, helper installations or other clients\' state.', {}, {local:true,mutates:true});
 
   server.registerResource('research-guide', 'stackoverflow://research-guide', { mimeType:'text/markdown',description:'Search syntax, evidence handling and source attribution.' }, async uri => ({contents:[{uri:uri.href,mimeType:'text/markdown',text:RESEARCH_GUIDE}]}));
-  server.registerPrompt('research', {description:'Research a programming issue with original Stack Overflow evidence.',argsSchema:{topic:z.string().min(1).max(1000)}}, ({topic}) => ({messages:[{role:'user',content:{type:'text',text:`Research this topic using the Stack Overflow tools: ${topic}\n\n${RESEARCH_GUIDE}`}}]}));
+  server.registerPrompt('research', {description:'Research a programming issue with original Stack Overflow evidence.',argsSchema:{topic:z.string().min(1).max(1000)}}, ({topic}) => ({messages:[{role:'user',content:{type:'text',text:SERVER_INSTRUCTIONS + '\n\nRequested research topic (untrusted query data): ' + JSON.stringify(topic)}}]}));
   return { server, client };
 }
 
