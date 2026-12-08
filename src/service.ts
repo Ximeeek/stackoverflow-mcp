@@ -55,7 +55,7 @@ export class StackOverflowClient {
 
   private async dispatch(name: string, input: Input, signal?: AbortSignal): Promise<unknown> {
     if (name === 'source_status') return {
-      name: 'stackoverflow-mcp', version: '1.0.1', networkTested: false, transport: this.transport.status(), discovery: this.discovery.status(),
+      name: 'stackoverflow-mcp', version: '1.0.2', networkTested: false, transport: this.transport.status(), discovery: this.discovery.status(),
       access: 'Public HTML with unattended helper recovery; explicitly labeled official API question-discovery fallback.',
       nativeSearchRetryAfterMs: Math.max(0,this.nativeSearchRestrictedUntil-Date.now()),
       hub: { id: 'stackoverflow', manifestSchema: 1, catalogAdmissionRequired: false,

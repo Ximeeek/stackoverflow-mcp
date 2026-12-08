@@ -1,6 +1,6 @@
 {
   "name": "stackoverflow-mcp",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "HTML-first, read-only Stack Overflow research tools for Model Context Protocol clients.",
   "type": "module",
