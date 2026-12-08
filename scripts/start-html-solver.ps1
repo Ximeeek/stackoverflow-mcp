@@ -3,6 +3,7 @@ param(
     [ValidateRange(1024, 65535)][int]$Port = 8191,
     [string]$InstallDirectory = (Join-Path $env:LOCALAPPDATA 'stackoverflow-mcp\html-solver\v3.5.2'),
     [string]$ArchivePath,
+    [ValidateRange(1, 110000)][int]$LockTimeoutMs = 110000,
     [switch]$PrepareOnly
 )
 
@@ -41,7 +42,7 @@ function Assert-InstallChild([string]$Candidate) {
 }
 if (!(Test-CompletedInstall)) {
     $lock = $null
-    $lockDeadline = [DateTime]::UtcNow.AddSeconds(110)
+    $lockDeadline = [DateTime]::UtcNow.AddMilliseconds($LockTimeoutMs)
     while (!$lock -and [DateTime]::UtcNow -lt $lockDeadline) {
         try { $lock = [IO.File]::Open((Join-Path $InstallDirectory 'install.lock'), [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
         catch [IO.IOException] { Start-Sleep -Milliseconds 250 }
@@ -65,7 +66,13 @@ if (!(Test-CompletedInstall)) {
     if ((Get-FileHash -LiteralPath $ArchivePath -Algorithm SHA256).Hash -ne $expectedHash) { throw 'The helper release archive failed its pinned SHA-256 check.' }
     $staging = Assert-InstallChild (Join-Path $InstallDirectory ('.extract-' + [guid]::NewGuid().ToString('N')))
     $backup = $null
+    $temporaryMarker = $null
+    $hadCompletionMarker = Test-Path -LiteralPath $completionMarker -PathType Leaf
+    $previousMarkerBytes = $null
+    $targetInstalled = $false
+    $installationCommitted = $false
     try {
+        if ($hadCompletionMarker) { $previousMarkerBytes = [IO.File]::ReadAllBytes($completionMarker) }
         Expand-Archive -LiteralPath $ArchivePath -DestinationPath $staging -Force
         $stagedDirectory = Join-Path $staging 'flaresolverr'
         $stagedExecutable = Join-Path $stagedDirectory 'flaresolverr.exe'
@@ -76,12 +83,32 @@ if (!(Test-CompletedInstall)) {
             Move-Item -LiteralPath $targetDirectory -Destination $backup
         }
         Move-Item -LiteralPath $stagedDirectory -Destination $targetDirectory
+        $targetInstalled = $true
         $temporaryMarker = Assert-InstallChild (Join-Path $InstallDirectory ('.installed-' + [guid]::NewGuid().ToString('N') + '.json'))
         @{ version = $version; archiveSha256 = $expectedHash } | ConvertTo-Json -Compress | Set-Content -LiteralPath $temporaryMarker -Encoding UTF8
         Move-Item -LiteralPath $temporaryMarker -Destination $completionMarker -Force
+        $installationCommitted = $true
         if ($backup -and (Test-Path -LiteralPath $backup)) { Remove-Item -LiteralPath (Assert-InstallChild $backup) -Recurse -Force }
+    } catch {
+        # Keep the previous runtime usable if publishing the new runtime or
+        # completion marker fails. A committed install only needs cleanup.
+        if (!$installationCommitted) {
+            if (($targetInstalled -or ($backup -and (Test-Path -LiteralPath $backup))) -and (Test-Path -LiteralPath $targetDirectory)) {
+                Remove-Item -LiteralPath (Assert-InstallChild $targetDirectory) -Recurse -Force
+            }
+            if ($backup -and (Test-Path -LiteralPath $backup)) {
+                Move-Item -LiteralPath (Assert-InstallChild $backup) -Destination (Assert-InstallChild $targetDirectory)
+            }
+            if ($null -ne $previousMarkerBytes) {
+                [IO.File]::WriteAllBytes((Assert-InstallChild $completionMarker), $previousMarkerBytes)
+            } elseif (!$hadCompletionMarker -and (Test-Path -LiteralPath $completionMarker -PathType Leaf)) {
+                Remove-Item -LiteralPath (Assert-InstallChild $completionMarker) -Force
+            }
+        }
+        throw
     } finally {
-        if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath (Assert-InstallChild $staging) -Recurse -Force }
+        if ($temporaryMarker -and (Test-Path -LiteralPath $temporaryMarker)) { Remove-Item -LiteralPath (Assert-InstallChild $temporaryMarker) -Force -ErrorAction SilentlyContinue }
+        if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath (Assert-InstallChild $staging) -Recurse -Force -ErrorAction SilentlyContinue }
     }
     }
     } finally { $lock.Dispose() }
