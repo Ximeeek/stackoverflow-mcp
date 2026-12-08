@@ -1,0 +1,15 @@
+{
+    "commit":  "241fc054f6ad57f87d2b06b900a8b6102f332677",
+    "checks":  [
+                   "npm ci",
+                   "npm run check",
+                   "npm run build",
+                   "npm test",
+                   "npm run test:audit",
+                   "npm run test:health"
+               ],
+    "archiveSHA256":  "41B278A0116665CE0075CFDD153F7170FE9DE9B5B5FACF4A56A56B426018EC19",
+    "expandedBytes":  685404,
+    "compressedBytes":  194439,
+    "allPassed":  true
+}

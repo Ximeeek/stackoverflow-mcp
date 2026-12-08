@@ -175,6 +175,20 @@ and `maxContentChars` bound output. A local output limit is distinct from an
 upstream missing page. `fresh=true` skips this process's memory cache, not an
 upstream cache. Separate reads are not atomic snapshots.
 
+Native reads include `source.snapshotId`, a hash of the fetched document. Keep
+that value unchanged while reconstructing character windows; restart from zero
+if it changes. Secondary text fields use their own cursors, such as
+`commentCoverage.nextOffset` and `excerptCoverage.nextOffset`, supplied through
+the same `contentOffset` input. `get_comments.availableCount` describes the
+source fragment; `coverage.returned` counts the locally returned window.
+
+A nonempty `list_tags.query` uses official API `inname` tag discovery and
+reports `method:official_api_tag_filter`. It retains names, exact API counts and
+page continuation, with API provenance and quota/backoff. Native directory
+excerpts are not supplied by that API. Unfiltered tag listings use native HTML.
+`api_search.minScore` is supported with `sort:votes`; API date filters accept
+date-only UTC boundaries or timestamps with an explicit timezone.
+
 Comments are public-visible windows. Revision histories contain diffs and are
 marked as such. Exact revision source is historical Markdown. Atom feeds are
 recent windows, and their summaries do not prove full discussion coverage.
@@ -186,6 +200,10 @@ are preserved where the source exposes them; missing licensing is unknown,
 not automatically CC BY-SA 4.0. See [Stack Overflow licensing](https://stackoverflow.com/help/licensing)
 and [attribution guidance](https://stackoverflow.blog/2009/06/25/attribution-required/).
 Code is MIT licensed; source excerpts retain their upstream licenses.
+
+The [audit resolution](docs/audit-resolution.md) maps every SO-01–SO-11 finding
+to its repair and regression evidence. Run `npm run test:audit` after building
+for the strict, offline replay of the audit's 190 deterministic probes.
 
 ## Configuration
 
@@ -204,7 +222,7 @@ All values come from process environment; `.env` is not automatically loaded.
 | `MAX_RESPONSE_BYTES` | `4194304` | Decoded document cap; helper envelope separately capped. |
 | `MAX_CACHE_ENTRIES` | `64` | LRU document limit; max 256. |
 | `MAX_CACHE_BYTES` | `16777216` | Total in-memory cache byte limit; max 16 MiB. |
-| `USER_AGENT` | `stackoverflow-mcp/1.0.1 (public read-only research)` | Descriptive direct HTTP agent. |
+| `USER_AGENT` | `stackoverflow-mcp/1.0.2 (public read-only research)` | Descriptive direct HTTP agent. |
 
 At most 32 reads can be active/queued. Cancellation removes queued reads and
 aborts active local I/O. FlareSolverr has no remote request-cancellation command;

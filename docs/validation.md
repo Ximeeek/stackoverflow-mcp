@@ -3,6 +3,17 @@
 Validated on 2026-12-08. Local environment: Windows x64, Node.js 24.18.1.
 Reports contain bounded public-source metadata, never helper cookies or profiles.
 
+The audit repairs and their current checks are recorded separately in
+[audit-resolution.md](audit-resolution.md). The results below are historical
+validation of the original 1.0.1 source, not verification of the repaired revision.
+
+Current audit-repair validation: 195 project tests and 190 deterministic audit
+probes pass; the isolated source archive also installs, builds and passes every
+offline check. The new full live pass records 28 successes and one answer timeout
+in 29 calls across 27 tools; the identical answer succeeds on its separate retry.
+All ten targeted audit reproducers pass on 1.0.2. These results and the retained
+failure are linked from the audit resolution.
+
 The final automatic-mode acceptance run passed **29 calls covering all 27 tools,
 with zero failures**, from `2026-12-08T08:18:38.684Z` to
 `2026-12-08T08:23:47.782Z`. It used six-second request spacing, no credentials and
@@ -33,8 +44,9 @@ At code commit `a7462a4d5a69adbbe3479583decf3a7bb8e0bec1`:
 The hub's `catalog.rs`, `setup.rs` and `health.rs` are byte-identical between the
 audited revision `1257fac310554be34ab4b6b5dc9d5411bc2c3eca` and the current checked
 revision `95eb8d090774cbd00a115f8cb4ea57234d449fd6`. No hub repository is modified.
-Full hub lifecycle/client-sync tests require future catalog admission and are
-not claimed by the source-contract tests.
+This admission statement describes the historical pre-admission verification.
+The current hub admits this source; see [the current compatibility contract](../HUB-COMPATIBILITY.md).
+This repair run does not re-run the hub's complete desktop/client lifecycle.
 
 ### Patch validation
 

@@ -1,0 +1,544 @@
+{
+  "startedAt": "2026-12-08T11:27:26.667Z",
+  "node": "v24.18.1",
+  "platform": "win32",
+  "protocol": "stdio",
+  "results": [
+    {
+      "id": "SO-01",
+      "tool": "get_related_questions",
+      "args": {
+        "questionId": 20082221,
+        "maxItems": 50,
+        "fresh": true
+      },
+      "passed": true,
+      "durationMs": 14014,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/questions/20082221?answertab=score&page=1&pagesize=10",
+        "sourceUrl": "https://stackoverflow.com/questions/20082221/when-to-use-task-delay-when-to-use-thread-sleep?answertab=score&page=1&pagesize=10",
+        "fetchedAt": "2026-12-08T11:27:40.850Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "transport": "solver_html",
+        "httpStatus": null,
+        "httpStatusSource": "unknown",
+        "helperReportedHttpStatus": 200,
+        "snapshotId": "3a71e6c3cbbf722cf24fdb4ec2f7d3b3161a5e6eb39356519902c4dab5d3a9b8",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {
+        "items": [
+          {
+            "id": 17258428,
+            "title": "Thread.Sleep vs Task.Delay?"
+          },
+          {
+            "id": 25306087,
+            "title": "Should we use Task.Delay to replace Thread.Sleep"
+          },
+          {
+            "id": 27820626,
+            "title": "Difference between Task.Delay() and new Task(()=>Thread.Sleep())"
+          },
+          {
+            "id": 29094072,
+            "title": "Task Parallel Library - Task.Delay() usage"
+          },
+          {
+            "id": 34052381,
+            "title": "Thread.Sleep(2500) vs. Task.Delay(2500).Wait()"
+          },
+          {
+            "id": 34128761,
+            "title": "If Task.Delay is to be prefered over Thread.Sleep, why examples in this book use Thread.Sleep?"
+          },
+          {
+            "id": 48007578,
+            "title": "Thread.Sleep vs. Task.Delay when using timeBeginPeriod / Task scheduling"
+          },
+          {
+            "id": 50914302,
+            "title": "Diference between task.wait , Task.delay and thread.sleep"
+          },
+          {
+            "id": 60915409,
+            "title": "Task.Delay vs Thread.Sleep difference"
+          },
+          {
+            "id": 75144953,
+            "title": "Using Task.Wait on a parallel task vs asynchronous task"
+          }
+        ],
+        "coverage": {
+          "offset": 0,
+          "returned": 10,
+          "availableInDocument": 10,
+          "nextOffset": null,
+          "exhaustive": false
+        }
+      }
+    },
+    {
+      "id": "SO-02-name",
+      "tool": "list_tags",
+      "args": {
+        "query": "async",
+        "sort": "name",
+        "maxItems": 50,
+        "fresh": true
+      },
+      "passed": true,
+      "durationMs": 238,
+      "source": {
+        "sourceType": "stackexchange_api",
+        "requestedUrl": "https://api.stackexchange.com/2.3/tags?site=stackoverflow&filter=default&sort=name&order=asc&page=1&pagesize=50&inname=async",
+        "sourceUrl": "https://api.stackexchange.com/2.3/tags?site=stackoverflow&filter=default&sort=name&order=asc&page=1&pagesize=50&inname=async",
+        "fetchedAt": "2026-12-08T11:27:41.227Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "httpStatus": 200,
+        "httpStatusSource": "observed",
+        "untrustedContent": true
+      },
+      "observed": {
+        "names": [
+          "android-async-http",
+          "androidasync-koush",
+          "android-asynclayoutinflater",
+          "android-asynclistdiffer",
+          "android-asynctask",
+          "apache-httpasyncclient",
+          "apply-async",
+          "async.js",
+          "asyncapi",
+          "asyncapi-cli",
+          "asyncappender",
+          "async-await",
+          "asynccallback",
+          "async-components",
+          "asynccontroller",
+          "async-ctp",
+          "asyncdata",
+          "asyncdisplaykit",
+          "asyncfileupload",
+          "async-graphql",
+          "async-hooks",
+          "asynchronous",
+          "asynchronous-javascript",
+          "asynchronous-loader",
+          "asynchronous-messaging-protocol",
+          "asynchronous-method-call",
+          "asynchronous-pages",
+          "asynchronous-postback",
+          "asynchronous-wcf-call",
+          "asynchttpclient",
+          "asyncimageview",
+          "async-iterator",
+          "async-loading",
+          "asynclocal",
+          "asyncmongo",
+          "async-network-io",
+          "async-onprogressupdate",
+          "asyncore",
+          "asyncpg",
+          "async-pipe",
+          "asyncpostbackerror",
+          "asyncpraw",
+          "async-profiler",
+          "async-redux",
+          "asyncresttemplate",
+          "async-safe",
+          "asyncsequence",
+          "asyncsocket",
+          "asyncssh",
+          "asyncstorage"
+        ],
+        "pagination": {
+          "page": 1,
+          "nextPage": 2,
+          "nextUrl": null
+        },
+        "method": "official_api_tag_filter"
+      }
+    },
+    {
+      "id": "SO-02-popular",
+      "tool": "list_tags",
+      "args": {
+        "query": "async",
+        "sort": "popular",
+        "maxItems": 50,
+        "fresh": true
+      },
+      "passed": true,
+      "durationMs": 1007,
+      "source": {
+        "sourceType": "stackexchange_api",
+        "requestedUrl": "https://api.stackexchange.com/2.3/tags?site=stackoverflow&filter=default&sort=popular&order=desc&page=1&pagesize=50&inname=async",
+        "sourceUrl": "https://api.stackexchange.com/2.3/tags?site=stackoverflow&filter=default&sort=popular&order=desc&page=1&pagesize=50&inname=async",
+        "fetchedAt": "2026-12-08T11:27:42.235Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "httpStatus": 200,
+        "httpStatusSource": "observed",
+        "untrustedContent": true
+      },
+      "observed": {
+        "names": [
+          "asynchronous",
+          "async-await",
+          "android-asynctask",
+          "python-asyncio",
+          "async.js",
+          "asyncstorage",
+          "asyncsocket",
+          "asynccallback",
+          "dispatch-async",
+          "dart-async",
+          "asynchttpclient",
+          "asyncfileupload",
+          "android-async-http",
+          "asyncpg",
+          "winrt-async",
+          "core.async",
+          "gcdasyncsocket",
+          "asynctaskloader",
+          "iasyncenumerable",
+          "node-async",
+          "asynchronous-javascript",
+          "stdasync",
+          "async-ctp",
+          "cocoaasyncsocket",
+          "spring-async",
+          "asyncore",
+          "pytest-asyncio",
+          "asyncdisplaykit",
+          "async-pipe",
+          "iasyncresult",
+          "sendasynchronousrequest",
+          "apache-httpasyncclient",
+          "sendasync",
+          "downloadfileasync",
+          "asyncapi",
+          "socketasynceventargs",
+          "azure-function-async",
+          "asynccontroller",
+          "rust-async-std",
+          "getasync",
+          "async-hooks",
+          "asynchronous-postback",
+          "asynchronous-messaging-protocol",
+          "async-iterator",
+          "androidasync-koush",
+          "aws-datasync",
+          "ihttpasynchandler",
+          "parallel.foreachasync",
+          "asyncdata",
+          "asynchronous-wcf-call"
+        ],
+        "pagination": {
+          "page": 1,
+          "nextPage": 2,
+          "nextUrl": null
+        },
+        "method": "official_api_tag_filter"
+      }
+    },
+    {
+      "id": "SO-02-empty",
+      "tool": "list_tags",
+      "args": {
+        "query": "xim3k-no-such-tag-6049138",
+        "sort": "name",
+        "fresh": true
+      },
+      "passed": true,
+      "durationMs": 998,
+      "source": {
+        "sourceType": "stackexchange_api",
+        "requestedUrl": "https://api.stackexchange.com/2.3/tags?site=stackoverflow&filter=default&sort=name&order=asc&page=1&pagesize=50&inname=xim3k-no-such-tag-6049138",
+        "sourceUrl": "https://api.stackexchange.com/2.3/tags?site=stackoverflow&filter=default&sort=name&order=asc&page=1&pagesize=50&inname=xim3k-no-such-tag-6049138",
+        "fetchedAt": "2026-12-08T11:27:43.233Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "httpStatus": 200,
+        "httpStatusSource": "observed",
+        "untrustedContent": true
+      },
+      "observed": {
+        "count": 0,
+        "method": "official_api_tag_filter"
+      }
+    },
+    {
+      "id": "SO-03",
+      "tool": "get_tag_synonyms",
+      "args": {
+        "tag": "c#",
+        "maxItems": 50,
+        "fresh": true
+      },
+      "passed": true,
+      "durationMs": 12151,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/tags/c%23/synonyms?page=1",
+        "sourceUrl": "https://stackoverflow.com/tags/c%23/synonyms?page=1",
+        "fetchedAt": "2026-12-08T11:27:55.349Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "transport": "solver_html",
+        "httpStatus": null,
+        "httpStatusSource": "unknown",
+        "helperReportedHttpStatus": 200,
+        "snapshotId": "faa01b149725b7a95db1612338684c550680f34db8f139159bbe27b7b2cd14f8",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {
+        "approved": [
+          {
+            "from": "c-sharp",
+            "to": "c#",
+            "score": null,
+            "status": "approved"
+          },
+          {
+            "from": "c#.net",
+            "to": "c#",
+            "score": null,
+            "status": "approved"
+          },
+          {
+            "from": "c#-language",
+            "to": "c#",
+            "score": null,
+            "status": "approved"
+          },
+          {
+            "from": "visual-c#",
+            "to": "c#",
+            "score": null,
+            "status": "approved"
+          },
+          {
+            "from": "csharp",
+            "to": "c#",
+            "score": null,
+            "status": "approved"
+          },
+          {
+            "from": ".cs-file",
+            "to": "c#",
+            "score": null,
+            "status": "approved"
+          }
+        ],
+        "emptyConfirmed": false
+      }
+    },
+    {
+      "id": "SO-05-first",
+      "tool": "get_feed",
+      "args": {
+        "kind": "question",
+        "questionId": 20082221,
+        "maxItems": 2,
+        "maxContentChars": 500
+      },
+      "passed": true,
+      "durationMs": 13772,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/feeds/question/20082221",
+        "sourceUrl": "https://stackoverflow.com/feeds/question/20082221",
+        "fetchedAt": "2026-12-08T11:28:09.144Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "transport": "solver_html",
+        "httpStatus": null,
+        "httpStatusSource": "unknown",
+        "helperReportedHttpStatus": 200,
+        "snapshotId": "d269362fa1f73ea06a4b25487037679afe02beb3555f2b951da2fdd6ffd05337",
+        "sourceType": "native_atom",
+        "untrustedContent": true
+      },
+      "observed": {
+        "coverage": [
+          {
+            "id": 20082221,
+            "offset": 0,
+            "returnedChars": 475,
+            "totalChars": 475,
+            "truncated": false,
+            "nextOffset": null,
+            "offsetUnit": "UTF-16"
+          },
+          {
+            "id": 20084603,
+            "offset": 0,
+            "returnedChars": 500,
+            "totalChars": 506,
+            "truncated": true,
+            "nextOffset": 500,
+            "offsetUnit": "UTF-16"
+          }
+        ]
+      }
+    },
+    {
+      "id": "SO-05-continued",
+      "tool": "get_feed",
+      "args": {
+        "kind": "question",
+        "questionId": 20082221,
+        "maxItems": 2,
+        "maxContentChars": 500,
+        "contentOffset": 500
+      },
+      "passed": true,
+      "durationMs": 9,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/feeds/question/20082221",
+        "sourceUrl": "https://stackoverflow.com/feeds/question/20082221",
+        "fetchedAt": "2026-12-08T11:28:09.144Z",
+        "cacheHit": true,
+        "cacheAgeMs": 16,
+        "transport": "solver_html",
+        "httpStatus": null,
+        "httpStatusSource": "unknown",
+        "helperReportedHttpStatus": 200,
+        "snapshotId": "d269362fa1f73ea06a4b25487037679afe02beb3555f2b951da2fdd6ffd05337",
+        "sourceType": "native_atom",
+        "untrustedContent": true
+      },
+      "observed": {
+        "coverage": [
+          {
+            "id": 20082221,
+            "offset": 475,
+            "returnedChars": 0,
+            "totalChars": 475,
+            "truncated": true,
+            "nextOffset": null,
+            "offsetUnit": "UTF-16"
+          },
+          {
+            "id": 20084603,
+            "offset": 500,
+            "returnedChars": 6,
+            "totalChars": 506,
+            "truncated": true,
+            "nextOffset": null,
+            "offsetUnit": "UTF-16"
+          }
+        ]
+      }
+    },
+    {
+      "id": "SO-06",
+      "tool": "api_search",
+      "args": {
+        "query": "async",
+        "sort": "votes",
+        "minScore": 100,
+        "maxItems": 3
+      },
+      "passed": true,
+      "durationMs": 375,
+      "source": {
+        "sourceType": "stackexchange_api",
+        "requestedUrl": "https://api.stackexchange.com/2.3/search/advanced?site=stackoverflow&filter=default&sort=votes&order=desc&page=1&pagesize=50&q=async&min=100",
+        "sourceUrl": "https://api.stackexchange.com/2.3/search/advanced?site=stackoverflow&filter=default&sort=votes&order=desc&page=1&pagesize=50&q=async&min=100",
+        "fetchedAt": "2026-12-08T11:28:09.543Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "httpStatus": 200,
+        "httpStatusSource": "observed",
+        "untrustedContent": true
+      },
+      "observed": {
+        "scores": [
+          3354,
+          3264,
+          1447
+        ],
+        "method": "official_api_discovery"
+      }
+    },
+    {
+      "id": "SO-07",
+      "tool": "get_post_timeline",
+      "args": {
+        "postId": 20082221,
+        "itemOffset": 8,
+        "maxItems": 1,
+        "maxContentChars": 100
+      },
+      "passed": true,
+      "durationMs": 14507,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/posts/20082221/timeline",
+        "sourceUrl": "https://stackoverflow.com/posts/20082221/timeline",
+        "fetchedAt": "2026-12-08T11:28:24.022Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "transport": "solver_html",
+        "httpStatus": null,
+        "httpStatusSource": "unknown",
+        "helperReportedHttpStatus": 200,
+        "snapshotId": "bfe1c6c5c06fd580a89b3f77f3911841f0ae410f284dcb7e7c1b62cd18b1c58d",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {
+        "commentCoverage": {
+          "offset": 0,
+          "returnedChars": 100,
+          "totalChars": 417,
+          "truncated": true,
+          "nextOffset": 100,
+          "offsetUnit": "UTF-16"
+        }
+      }
+    },
+    {
+      "id": "SO-09-vanity",
+      "tool": "get_user_posts",
+      "args": {
+        "userId": 22656,
+        "kind": "answers",
+        "maxItems": 2
+      },
+      "passed": true,
+      "durationMs": 13655,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/users/22656?tab=answers&sort=votes&page=1",
+        "sourceUrl": "https://stackoverflow.com/users/22656/jon-skeet?tab=answers&sort=votes&page=1",
+        "fetchedAt": "2026-12-08T11:28:37.678Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "transport": "solver_html",
+        "httpStatus": null,
+        "httpStatusSource": "unknown",
+        "helperReportedHttpStatus": 200,
+        "snapshotId": "6f5317dc5121f12b23008d6077b72a65df47123bac1058ef61d5463fe2acb9fb",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {
+        "userId": 22656,
+        "ids": [
+          6841479,
+          8881376
+        ]
+      }
+    }
+  ],
+  "server": {
+    "name": "stackoverflow-mcp",
+    "version": "1.0.2"
+  },
+  "finishedAt": "2026-12-08T11:28:37.722Z",
+  "failures": 0
+}

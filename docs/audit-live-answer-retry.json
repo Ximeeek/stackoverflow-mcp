@@ -1,0 +1,43 @@
+{
+  "startedAt": "2026-12-08T11:28:59.768Z",
+  "node": "v24.18.1",
+  "platform": "win32",
+  "mode": "auto",
+  "full": true,
+  "repeat": 1,
+  "protocol": "stdio",
+  "requestIntervalMs": 1000,
+  "results": [
+    {
+      "tool": "get_answer",
+      "args": {
+        "answerId": 11227902,
+        "maxContentChars": 1500
+      },
+      "ok": true,
+      "durationMs": 14902,
+      "source": {
+        "requestedUrl": "https://stackoverflow.com/a/11227902",
+        "sourceUrl": "https://stackoverflow.com/questions/11227809/why-is-conditional-processing-of-a-sorted-array-faster-than-of-an-unsorted-array/11227902",
+        "fetchedAt": "2026-12-08T11:29:14.732Z",
+        "cacheHit": false,
+        "cacheAgeMs": 0,
+        "transport": "solver_html",
+        "httpStatus": null,
+        "httpStatusSource": "unknown",
+        "helperReportedHttpStatus": 200,
+        "snapshotId": "f054b1450a6da7bc5cf87f97c255b1bcf462b9481e9d6d7d3b4b2b807681f71f",
+        "sourceType": "native_html",
+        "untrustedContent": true
+      },
+      "observed": {
+        "questionId": 11227809,
+        "answerId": 11227902,
+        "title": "Why is conditional processing of a sorted array faster than of an unsorted array?"
+      }
+    }
+  ],
+  "toolCount": 27,
+  "finishedAt": "2026-12-08T11:29:14.986Z",
+  "failures": 0
+}
