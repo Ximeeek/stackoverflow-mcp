@@ -250,7 +250,7 @@ test('caller cancellation retains the current batch failure and never starts unv
 });
 
 test('feed variants reject missing coordinates before fetching and label Atom provenance', async t => {
-  const h = harness(() => response(feed, 200, 'application/atom+xml')); t.after(() => h.client.close());
+  const h = harness(() => response(feed.replace('<id>https://stackoverflow.com/feeds</id>', '<id>https://stackoverflow.com/feeds/question/42</id>'), 200, 'application/atom+xml')); t.after(() => h.client.close());
   await assert.rejects(h.client.execute('get_feed', { kind: 'question' }), { code: 'INVALID_INPUT' });
   await assert.rejects(h.client.execute('get_feed', { kind: 'tag' }), { code: 'INVALID_INPUT' });
   assert.equal(h.requests.length, 0);
