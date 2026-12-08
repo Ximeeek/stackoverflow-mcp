@@ -28,4 +28,5 @@ jobs:
       - run: npm ci --include=dev --no-audit --no-fund
       - run: npm run build
       - run: npm test
+      - run: npm run test:audit
       - run: npm run test:health
