@@ -26,7 +26,29 @@ if (!$PrepareOnly -and (Read-HelperState)) {
 if (![IO.Path]::IsPathRooted($InstallDirectory)) { throw 'InstallDirectory must be an absolute local path.' }
 New-Item -ItemType Directory -Force -Path $InstallDirectory | Out-Null
 $executable = Join-Path $InstallDirectory 'flaresolverr\flaresolverr.exe'
-if (!(Test-Path -LiteralPath $executable -PathType Leaf)) {
+$completionMarker = Join-Path $InstallDirectory 'installed.json'
+function Test-CompletedInstall {
+    try {
+        $installed = Get-Content -LiteralPath $completionMarker -Raw | ConvertFrom-Json
+        return ($installed.version -eq $version -and $installed.archiveSha256 -eq $expectedHash -and (Test-Path -LiteralPath $executable -PathType Leaf) -and (Get-Item -LiteralPath $executable).Length -gt 0)
+    } catch { return $false }
+}
+function Assert-InstallChild([string]$Candidate) {
+    $root = [IO.Path]::GetFullPath($InstallDirectory).TrimEnd('\') + '\'
+    $resolved = [IO.Path]::GetFullPath($Candidate)
+    if (!$resolved.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -or $resolved -eq $root.TrimEnd('\')) { throw 'An installer cleanup path escaped its dedicated directory.' }
+    return $resolved
+}
+if (!(Test-CompletedInstall)) {
+    $lock = $null
+    $lockDeadline = [DateTime]::UtcNow.AddSeconds(110)
+    while (!$lock -and [DateTime]::UtcNow -lt $lockDeadline) {
+        try { $lock = [IO.File]::Open((Join-Path $InstallDirectory 'install.lock'), [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
+        catch [IO.IOException] { Start-Sleep -Milliseconds 250 }
+    }
+    if (!$lock) { throw 'Another helper installation did not release its lock in time.' }
+    try {
+    if (!(Test-CompletedInstall)) {
     if (!$ArchivePath) {
         $ArchivePath = Join-Path $InstallDirectory 'flaresolverr-v3.5.2-windows.zip'
         if (!(Test-Path -LiteralPath $ArchivePath -PathType Leaf) -or (Get-FileHash -LiteralPath $ArchivePath -Algorithm SHA256).Hash -ne $expectedHash) {
@@ -41,14 +63,39 @@ if (!(Test-Path -LiteralPath $executable -PathType Leaf)) {
         }
     }
     if ((Get-FileHash -LiteralPath $ArchivePath -Algorithm SHA256).Hash -ne $expectedHash) { throw 'The helper release archive failed its pinned SHA-256 check.' }
-    Expand-Archive -LiteralPath $ArchivePath -DestinationPath $InstallDirectory -Force
+    $staging = Assert-InstallChild (Join-Path $InstallDirectory ('.extract-' + [guid]::NewGuid().ToString('N')))
+    $backup = $null
+    try {
+        Expand-Archive -LiteralPath $ArchivePath -DestinationPath $staging -Force
+        $stagedDirectory = Join-Path $staging 'flaresolverr'
+        $stagedExecutable = Join-Path $stagedDirectory 'flaresolverr.exe'
+        if (!(Test-Path -LiteralPath $stagedExecutable -PathType Leaf) -or (Get-Item -LiteralPath $stagedExecutable).Length -le 0) { throw 'The verified release did not contain its expected executable.' }
+        $targetDirectory = Assert-InstallChild (Join-Path $InstallDirectory 'flaresolverr')
+        if (Test-Path -LiteralPath $targetDirectory) {
+            $backup = Assert-InstallChild (Join-Path $InstallDirectory ('.previous-' + [guid]::NewGuid().ToString('N')))
+            Move-Item -LiteralPath $targetDirectory -Destination $backup
+        }
+        Move-Item -LiteralPath $stagedDirectory -Destination $targetDirectory
+        $temporaryMarker = Assert-InstallChild (Join-Path $InstallDirectory ('.installed-' + [guid]::NewGuid().ToString('N') + '.json'))
+        @{ version = $version; archiveSha256 = $expectedHash } | ConvertTo-Json -Compress | Set-Content -LiteralPath $temporaryMarker -Encoding UTF8
+        Move-Item -LiteralPath $temporaryMarker -Destination $completionMarker -Force
+        if ($backup -and (Test-Path -LiteralPath $backup)) { Remove-Item -LiteralPath (Assert-InstallChild $backup) -Recurse -Force }
+    } finally {
+        if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath (Assert-InstallChild $staging) -Recurse -Force }
+    }
+    }
+    } finally { $lock.Dispose() }
 }
-if (!(Test-Path -LiteralPath $executable -PathType Leaf)) { throw 'The verified release did not contain its expected executable.' }
+if (!(Test-CompletedInstall)) { throw 'The verified helper installation did not complete.' }
 if ($PrepareOnly) {
     @{ executable = $executable; version = $version; verifiedArchiveSha256 = $expectedHash } | ConvertTo-Json -Compress
     return
 }
-$settings = @{ HOST = '127.0.0.1'; PORT = "$Port"; HEADLESS = 'true'; LOG_LEVEL = 'warning'; LOG_HTML = 'false' }
+$helperProfile = Join-Path $InstallDirectory "profiles\port-$Port"
+$helperRoaming = Join-Path $helperProfile 'AppData\Roaming'
+$helperLocal = Join-Path $helperProfile 'AppData\Local'
+New-Item -ItemType Directory -Force -Path $helperRoaming, $helperLocal | Out-Null
+$settings = @{ USERPROFILE = $helperProfile; APPDATA = $helperRoaming; LOCALAPPDATA = $helperLocal; HOST = '127.0.0.1'; PORT = "$Port"; HEADLESS = 'true'; LOG_LEVEL = 'warning'; LOG_HTML = 'false' }
 $previous = @{}
 try {
     foreach ($key in $settings.Keys) {

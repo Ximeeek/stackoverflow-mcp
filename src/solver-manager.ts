@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -60,7 +61,12 @@ export class SolverManager {
       for (;;) { const part = await reader.read(); if (part.done) break; body += decoder.decode(part.value, { stream: true }); if (body.length > 4096) throw new AppError('SOLVER_UNAVAILABLE', 'The local helper readiness document is invalid.'); }
       let state: any; try { state = JSON.parse(body); } catch { throw new AppError('SOLVER_UNAVAILABLE', 'The local helper readiness document is invalid.'); }
       if (state?.msg !== 'FlareSolverr is ready!' || state?.version !== VERSION) throw new AppError('SOLVER_VERSION_MISMATCH', 'The local HTML helper must be FlareSolverr 3.5.2.');
+      if (signal.aborted) throw abortError(signal);
       return true;
+    } catch (error) {
+      if (signal.aborted) throw abortError(signal);
+      if (error instanceof AppError) throw error;
+      throw new AppError('SOLVER_UNAVAILABLE', 'The local HTML helper readiness read failed.');
     } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
   }
 
@@ -75,9 +81,16 @@ export class SolverManager {
     if (signal.aborted || this.closed) throw abortError(signal);
     // Another MCP process can have prepared the shared endpoint while installing.
     if (await this.probe(signal)) { this.ready = true; return { ...this.status(), reused: true }; }
+    // Upstream's Windows driver cache otherwise collides across helper instances.
+    // Isolate the owned child's profile; the MCP and personal profile stay untouched.
+    const helperProfile = path.join(this.config.dataDir, 'helper-profile', 'port-' + endpoint.port);
+    const roaming = path.join(helperProfile, 'AppData', 'Roaming');
+    const local = path.join(helperProfile, 'AppData', 'Local');
+    await Promise.all([mkdir(roaming, { recursive: true }), mkdir(local, { recursive: true })]);
+    if (signal.aborted || this.closed) throw abortError(signal);
     const child = spawn(executable, [], {
       cwd: path.dirname(executable), windowsHide: true, stdio: 'ignore',
-      env: { ...process.env, HOST: '127.0.0.1', PORT: endpoint.port, HEADLESS: 'true', LOG_LEVEL: 'warning', LOG_HTML: 'false' },
+      env: { ...process.env, USERPROFILE: helperProfile, APPDATA: roaming, LOCALAPPDATA: local, HOST: '127.0.0.1', PORT: endpoint.port, HEADLESS: 'true', LOG_LEVEL: 'warning', LOG_HTML: 'false' },
     });
     this.owned = child;
     let failed = false;
@@ -92,7 +105,7 @@ export class SolverManager {
         await delay(400, undefined, { signal });
       }
       throw new AppError('SOLVER_START_TIMEOUT', 'The local HTML helper did not become ready within its startup deadline.');
-    } catch (error) { child.kill(); this.owned = undefined; if (error instanceof AppError) throw error; if (signal.aborted) throw abortError(signal); throw new AppError('SOLVER_START_FAILED', 'The local HTML helper could not start.'); }
+    } catch (error) { await this.stopOwned(); if (error instanceof AppError) throw error; if (signal.aborted) throw abortError(signal); throw new AppError('SOLVER_START_FAILED', 'The local HTML helper could not start.'); }
   }
 
   private provision(signal: AbortSignal): Promise<string> {
@@ -119,6 +132,20 @@ export class SolverManager {
     if (this.closed) return;
     this.closed = true; this.lifetime.abort(new AppError('TRANSPORT_CLOSED', 'The HTML transport has closed.'));
     await this.starting?.catch(() => {});
-    this.owned?.kill(); this.owned = undefined; this.ready = false;
+    await this.stopOwned(); this.ready = false;
+  }
+
+  private async stopOwned(): Promise<void> {
+    const owned = this.owned; this.owned = undefined;
+    if (!owned?.pid || owned.exitCode !== null) return;
+    if (process.platform !== 'win32') { owned.kill(); return; }
+    // PyInstaller, ChromeDriver and Chromium can be child processes on Windows.
+    // Stop only this manager's process tree, never a reused helper or personal browser.
+    await new Promise<void>(resolve => {
+      const killer = spawn('taskkill.exe', ['/PID', String(owned.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+      const timer = setTimeout(() => { killer.kill(); owned.kill(); resolve(); }, 5000);
+      killer.once('error', () => { clearTimeout(timer); owned.kill(); resolve(); });
+      killer.once('close', () => { clearTimeout(timer); resolve(); });
+    });
   }
 }
